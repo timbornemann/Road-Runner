@@ -30,14 +30,15 @@ import RouteView from './Route'
 import { hashDestination, NotebookNavigation, targetIndex, targetPages } from './NotebookNavigation'
 import './notebook-links.css'
 import type { NotebookTarget } from './NotebookTypes'
-import Modules from './Modules'
 import Overview, { type Page } from './Overview'
 import { TripChooser, TripEditor, tripStatus } from './Trips'
 import { api, type Stop, type Trip, type TripData } from './shared'
+import { useCompactLayout, useVisualViewport } from './viewport'
 
 const Notebook = lazy(() => import('./Notebook'))
 const Journal = lazy(() => import('./Journal'))
 const Places = lazy(() => import('./Places'))
+const Modules = lazy(() => import('./Modules'))
 const items = [
   { id: 'overview', label: 'Übersicht', icon: LayoutDashboard },
   { id: 'notebook', label: 'Planungsheft', icon: NotebookTabs },
@@ -48,6 +49,12 @@ const items = [
   { id: 'pantry', label: 'Vorräte & Einkauf', icon: ShoppingBasket },
   { id: 'mobility', label: 'Auto & Verkehr', icon: CarFront },
   { id: 'finance', label: 'Finanzen', icon: WalletCards },
+] as const
+const mobileItems = [
+  { id: 'overview', label: 'Übersicht', icon: LayoutDashboard },
+  { id: 'route', label: 'Route', icon: RouteIcon },
+  { id: 'places', label: 'Orte', icon: MapPinned },
+  { id: 'notebook', label: 'Heft', icon: NotebookTabs },
 ] as const
 function hashPage(): Page {
   const destination = hashDestination()
@@ -68,6 +75,8 @@ function preferredTrip(trips: Trip[]) {
   })[0]
 }
 function App() {
+  const compact = useCompactLayout()
+  useVisualViewport()
   const [page, setPage] = useState<Page>(hashPage)
   const [routeMap, setRouteMap] = useState(() => location.hash === '#route/map')
   const [target, setTarget] = useState<NotebookTarget | null>(() => hashDestination()?.target ?? null)
@@ -84,8 +93,8 @@ function App() {
   const selected = useRef<number | undefined>(undefined)
   const requestedTrip = useRef<number | undefined>(hashDestination()?.tripId)
   const version = useRef(0)
-  const tripButton = useRef<HTMLButtonElement>(null)
-  const menuButton = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDialogElement>(null)
+  const mainContent = useRef<HTMLElement>(null)
   const notify = useCallback((message: string) => setToast(message), [])
   const load = useCallback(async (requested?: number) => {
     if (requested !== undefined) requestedTrip.current = requested
@@ -156,17 +165,15 @@ function App() {
     return () => clearTimeout(t)
   }, [toast])
   useEffect(() => {
-    if (!drawer) return
-    tripButton.current?.focus()
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setDrawer(false)
-        menuButton.current?.focus()
-      }
+    if (!compact) {
+      setDrawer(false)
+      return
     }
-    document.addEventListener('keydown', escape)
-    return () => document.removeEventListener('keydown', escape)
-  }, [drawer])
+    const element = menu.current
+    if (!drawer || !element) return
+    element.showModal()
+    return () => element.close()
+  }, [drawer, compact])
   function go(to: Page, record: NotebookTarget | null = null) {
     if (to !== 'journal') setJournalStop(undefined)
     location.hash = record && data ? [to, record.kind, record.id, data.trip.id].join('/') : to
@@ -179,6 +186,11 @@ function App() {
     setQuickAction('')
     setJournalStop(undefined)
     go(record ? targetPages[record.kind] : 'notebook', record)
+  }
+  function navigate(to: Page) {
+    setQuickAction('')
+    go(to)
+    if (compact) requestAnimationFrame(() => mainContent.current?.focus({ preventScroll: true }))
   }
   function edit(trip: Trip) {
     setEditTrip(trip)
@@ -197,17 +209,14 @@ function App() {
   const mapWorkspace = !!data && (page === 'places' || page === 'route')
   const index = useMemo(() => targetIndex(data), [data])
   const nativeKey = [data?.trip.id, page, target?.kind, target?.id].join('/')
-  const shell = (
-    <div className="app-frame">
-      {drawer && (
-        <button className="drawer-shade" aria-label="Menü schließen" onClick={() => setDrawer(false)} />
-      )}
-      <aside className={'sidebar' + (drawer ? ' open' : '')} aria-label="Reise-Navigation">
+  const navigation = (
+    <>
+      <div className="sidebar-heading">
         <a
           className="brand"
           href="#overview"
           aria-label="Road-Runner Übersicht"
-          onClick={() => go('overview')}
+          onClick={() => navigate('overview')}
         >
           <span className="brand-symbol">
             <MountainSnow size={25} strokeWidth={2.1} />
@@ -216,95 +225,122 @@ function App() {
             Road<span className="brand-hyphen">-</span>Runner
           </span>
         </a>
+        {compact && (
+          <button className="btn-icon menu-close" aria-label="Menü schließen" onClick={() => setDrawer(false)}>
+            <X size={21} />
+          </button>
+        )}
+      </div>
+      <button
+        className="trip-switch"
+        onClick={() => {
+          setDialog('select')
+          setDrawer(false)
+        }}
+      >
+        <span className="switch-icon">
+          <MapPinned size={19} />
+        </span>
+        <span className="switch-content">
+          <small>Meine Reise</small>
+          <strong>{data?.trip.name ?? 'Reise wählen'}</strong>
+        </span>
+        <ChevronsUpDown size={15} />
+      </button>
+      <span className="nav-heading">Reiseplaner</span>
+      <nav aria-label="Reisebereiche">
+        {items.map(({ id, label, icon: Icon }) => (
+          <a
+            key={id}
+            href={'#' + id}
+            className={'nav-entry' + (page === id ? ' active' : '')}
+            aria-current={page === id ? 'page' : undefined}
+            onClick={() => navigate(id)}
+          >
+            <Icon size={19} />
+            <span>{label}</span>
+          </a>
+        ))}
+      </nav>
+      <div className="side-footer">
         <button
-          className="trip-switch"
-          ref={tripButton}
+          className="side-export agent-link"
           onClick={() => {
-            setDialog('select')
             setDrawer(false)
+            setDialog('agent')
           }}
         >
-          <span className="switch-icon">
-            <MapPinned size={19} />
-          </span>
-          <span className="switch-content">
-            <small>Meine Reise</small>
-            <strong>{data?.trip.name ?? 'Reise wählen'}</strong>
-          </span>
-          <ChevronsUpDown size={15} />
+          <Cable size={17} />
+          KI-Agent verbinden
         </button>
-        <span className="nav-heading">Reiseplaner</span>
-        <nav>
-          {items.map(({ id, label, icon: Icon }) => (
-            <a
-              key={id}
-              href={'#' + id}
-              className={'nav-entry' + (page === id ? ' active' : '')}
-              aria-current={page === id ? 'page' : undefined}
-              onClick={() => {
-                go(id)
-                setQuickAction('')
-              }}
-            >
-              <Icon size={19} />
-              <span>{label}</span>
-            </a>
-          ))}
-        </nav>
-        <div className="side-footer">
-          <button
-            className="side-export agent-link"
-            onClick={() => {
-              setDrawer(false)
-              setDialog('agent')
-            }}
-          >
-            <Cable size={17} />
-            KI-Agent verbinden
-          </button>
-          {data && (
-            <a className="side-export" href={'/api/trips/' + data.trip.id + '/export'} download>
-              <ArrowDownToLine size={17} />
-              Reise exportieren
-            </a>
-          )}
-          <div className="server-status">
-            <span className={'connection-dot' + (loadError ? ' disconnected' : '')} />
-            {loadError ? 'Verbindung unterbrochen' : ready ? 'Lokal verbunden' : 'Verbinde …'}
-          </div>
+        {data && (
+          <a className="side-export" href={'/api/trips/' + data.trip.id + '/export'} download>
+            <ArrowDownToLine size={17} />
+            Reise exportieren
+          </a>
+        )}
+        <div className="server-status">
+          <span className={'connection-dot' + (loadError ? ' disconnected' : '')} />
+          {loadError ? 'Verbindung unterbrochen' : ready ? 'Lokal verbunden' : 'Verbinde …'}
         </div>
-      </aside>
+      </div>
+    </>
+  )
+  const shell = (
+    <div className="app-frame">
+      <a className="skip-content" href="#main-content" onClick={e => {
+        e.preventDefault()
+        mainContent.current?.focus()
+      }}>
+        Zum Inhalt
+      </a>
+      {compact ? (
+        <dialog ref={menu} className="sidebar mobile-menu" aria-label="Reisemenü" id="trip-navigation"
+          onCancel={e => { e.preventDefault(); setDrawer(false) }}
+          onClick={e => {
+            if (e.target !== e.currentTarget) return
+            const rect = e.currentTarget.getBoundingClientRect()
+            if (e.clientX < rect.left || e.clientX >= rect.right) setDrawer(false)
+          }}>
+          {navigation}
+        </dialog>
+      ) : <aside className="sidebar" aria-label="Reise-Navigation">{navigation}</aside>}
       <div className={'workspace' + (mapWorkspace ? ' map-workspace' : '')}>
         <header className="topbar">
-          <div className="breadcrumbs">
-            <button
-              ref={menuButton}
-              className="btn-icon mobile-toggle"
-              aria-label="Navigation öffnen"
-              aria-expanded={drawer}
-              onClick={() => setDrawer(true)}
-            >
-              <Menu />
-            </button>
-            <Compass size={17} />
-            <button className="breadcrumb-trips" onClick={() => setDialog('select')}>
-              Meine Reisen
-            </button>
-            <ChevronRight size={13} />
-            {mapWorkspace ? <h1>{current.label}</h1> : <strong>{current.label}</strong>}
-          </div>
-          <div className="bar-actions">
-            <span className="today-date">
-              <CalendarDays size={15} />
-              {new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}
-            </span>
-            <button className="btn btn-secondary top-new" onClick={newTrip}>
-              <Plus size={15} />
-              Neue Reise
-            </button>
-          </div>
+          {compact ? (
+            <>
+              <button className="mobile-trip-switch" onClick={() => setDialog('select')}
+                aria-label={'Reise wechseln' + (data ? ': ' + data.trip.name : '')}>
+                <span className="mobile-trip-symbol"><MountainSnow size={20} /></span>
+                <span className="mobile-trip-name">{data?.trip.name ?? 'Meine Reisen'}</span>
+                <ChevronsUpDown size={16} />
+              </button>
+              {mapWorkspace && <h1 className="mobile-page-title">{current.label}</h1>}
+            </>
+          ) : (
+            <>
+              <div className="breadcrumbs">
+                <Compass size={17} />
+                <button className="breadcrumb-trips" onClick={() => setDialog('select')}>
+                  Meine Reisen
+                </button>
+                <ChevronRight size={13} />
+                {mapWorkspace ? <h1>{current.label}</h1> : <strong>{current.label}</strong>}
+              </div>
+              <div className="bar-actions">
+                <span className="today-date">
+                  <CalendarDays size={15} />
+                  {new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })}
+                </span>
+                <button className="btn btn-secondary top-new" onClick={newTrip}>
+                  <Plus size={15} />
+                  Neue Reise
+                </button>
+              </div>
+            </>
+          )}
         </header>
-        <main className="main-content">
+        <main className="main-content" id="main-content" ref={mainContent} tabIndex={-1} aria-label={current.label}>
           {loadError && (
             <div className="network-error" role="alert">
               <CircleAlert size={18} />
@@ -323,6 +359,7 @@ function App() {
             page === 'overview' ? (
               <Overview
                 key={data.trip.id}
+                compact={compact}
                 data={data}
                 go={go}
                 edit={() => edit(data.trip)}
@@ -364,15 +401,17 @@ function App() {
                 />
               </Suspense>
             ) : (
-              <Modules
-                key={nativeKey}
-                page={page}
-                data={data}
-                reload={reload}
-                notify={notify}
-                quickAction={quickAction}
-                onQuickHandled={() => setQuickAction('')}
-              />
+              <Suspense fallback={<p role="status">Bereich wird geladen …</p>}>
+                <Modules
+                  key={nativeKey}
+                  page={page}
+                  data={data}
+                  reload={reload}
+                  notify={notify}
+                  quickAction={quickAction}
+                  onQuickHandled={() => setQuickAction('')}
+                />
+              </Suspense>
             )
           ) : (
             !loadError && (
@@ -389,6 +428,25 @@ function App() {
           )}
         </main>
       </div>
+      {compact && (
+        <nav className="mobile-nav" aria-label="Hauptnavigation">
+          {mobileItems.map(({ id, label, icon: Icon }) => (
+            <a key={id} href={'#' + id} aria-current={page === id ? 'page' : undefined}
+              onClick={() => navigate(id)}>
+              <Icon size={20} /><span>{label}</span>
+            </a>
+          ))}
+          <button type="button" aria-label="Menü öffnen" aria-haspopup="dialog" aria-controls="trip-navigation"
+            aria-expanded={drawer} className={mobileItems.some(item => item.id === page) ? '' : 'current-section'}
+            onClick={e => {
+              // Touch activation in WebKit does not focus buttons before a dialog opens.
+              e.currentTarget.focus({ preventScroll: true })
+              setDrawer(true)
+            }}>
+            <Menu size={20} /><span>Menü</span>
+          </button>
+        </nav>
+      )}
       {dialog === 'select' && (
         <TripChooser
           trips={trips}

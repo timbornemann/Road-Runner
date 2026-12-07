@@ -1,7 +1,7 @@
 import { NotebookBacklinks } from '../NotebookNavigation'
 import Markdown from '../Markdown'
 import type { NotebookTarget } from '../NotebookTypes'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowDownLeft,
   Check,
@@ -146,11 +146,13 @@ export function Row({
 export function IconButton({
   icon: Icon,
   label,
+  caption,
   onClick,
   danger = false,
 }: {
   icon: LucideIcon
   label: string
+  caption?: string
   onClick: () => void
   danger?: boolean
 }) {
@@ -163,6 +165,7 @@ export function IconButton({
       onClick={onClick}
     >
       <Icon size={17} />
+      {caption && <span className="rr-m-action-caption">{caption}</span>}
     </button>
   )
 }
@@ -251,14 +254,30 @@ export function Modal({
   danger?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const errorMessage = useRef<HTMLParagraphElement>(null)
   const active = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current
+    const workspace = el?.closest('.module-workspace')
+    const opener = document.activeElement
     el?.showModal()
-    return () => el?.close()
+    return () => {
+      el?.close()
+      // Paying or deleting an entry can remove the button that opened the dialog.
+      queueMicrotask(() => {
+        if (!workspace?.isConnected || document.activeElement !== document.body) return
+        const next = opener instanceof HTMLElement && opener.isConnected && opener !== document.body
+          ? opener
+          : workspace.querySelector<HTMLElement>('.rr-m-header button')
+        next?.focus({ preventScroll: true })
+      })
+    }
   }, [])
+  useEffect(() => {
+    if (error) errorMessage.current?.scrollIntoView({ block: 'nearest' })
+  }, [error])
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (active.current) return
@@ -300,7 +319,7 @@ export function Modal({
         <div className="rr-m-formbody">
           {children}
           {error && (
-            <p className="rr-m-error" role="alert">
+            <p ref={errorMessage} className="rr-m-error" role="alert">
               {error}
             </p>
           )}

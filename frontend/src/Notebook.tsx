@@ -169,25 +169,31 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
   const notes = book.notes.filter((n) => n.topic_id === topic?.id).sort(positionOrder)
   const [folded, setFolded] = useState<Set<number>>(() => new Set())
   const [query, setQuery] = useState('')
-  const [indexVisible, setIndexVisible] = useState(!target)
   const [editor, setEditor] = useState<Editor | null>(null)
   const [pendingCheck, setPendingCheck] = useState<{ noteId: number; body: string } | null>(null)
   const checkLock = useRef(false)
   const page = useRef<HTMLElement>(null)
+  const contents = useRef<HTMLElement>(null)
+  const lastIndexButton = useRef<HTMLButtonElement | null>(null)
+  const previousTarget = useRef(target)
   const needle = query.trim().toLocaleLowerCase('de')
 
   useEffect(() => {
-    setIndexVisible(!target)
     if (target) {
       const ancestors = topicPath(topics, topic?.parent_id ?? null).map((t) => t.id)
       setFolded((current) => new Set([...current].filter((id) => !ancestors.includes(id))))
-      page.current?.scrollTo(0, 0)
     }
+    if (target && !contents.current?.getClientRects().length) {
+      page.current?.focus({ preventScroll: true })
+    } else if (!target && previousTarget.current && !page.current?.getClientRects().length) {
+      const source = lastIndexButton.current
+      if (source?.isConnected && source.getClientRects().length) source.focus()
+      else contents.current?.focus({ preventScroll: true })
+    }
+    previousTarget.current = target
   }, [target?.kind, target?.id, topic?.parent_id])
 
   function open(selected: NotebookTarget | null) {
-    setQuery('')
-    setIndexVisible(!selected)
     onOpen(selected)
   }
   function openTopic(id: number) {
@@ -293,7 +299,8 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
           })),
       ]
     : []
-  const layoutClass = 'nb-layout ' + (indexVisible ? 'nb-show-index' : 'nb-show-page')
+  const layoutClass = 'nb-layout ' + (target ? 'nb-show-page' : 'nb-show-index')
+  const parentTopic = note ? topic : topic ? path.at(-2) : undefined
   const editorProps = { data, close, saved }
   return (
     <section className="nb-shell">
@@ -309,7 +316,15 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
         </div>
       </header>
       <div className={layoutClass}>
-        <aside className="nb-index">
+        <aside
+          className="nb-index"
+          aria-label="Themenliste"
+          ref={contents}
+          tabIndex={-1}
+          onClickCapture={event => {
+            if (event.target instanceof Element) lastIndexButton.current = event.target.closest('button')
+          }}
+        >
           <label className="nb-search">
             <Search size={16} />
             <input
@@ -345,10 +360,11 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
                 <h2>Themen</h2>
                 <button
                   className="btn-icon"
-                  aria-label="Thema auf oberster Ebene anlegen"
+                  aria-label="Thema anlegen (oberste Ebene)"
                   onClick={() => setEditor({ kind: 'topic', parent: null })}
                 >
                   <Plus size={16} />
+                  <span className="nb-index-action-label">Thema anlegen</span>
                 </button>
               </div>
               {topics.length > 0 ? (
@@ -383,10 +399,11 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
                 <h2>Gebiete</h2>
                 <button
                   className="btn-icon"
-                  aria-label="Neues Gebiet"
+                  aria-label="Gebiet anlegen (Themenliste)"
                   onClick={() => setEditor({ kind: 'area' })}
                 >
                   <Plus size={16} />
+                  <span className="nb-index-action-label">Gebiet anlegen</span>
                 </button>
               </div>
               {areas.length ? (
@@ -408,10 +425,17 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
             </>
           )}
         </aside>
-        <section className="nb-content" ref={page} aria-label="Heftseite">
-          <button className="nb-mobile-back" onClick={() => setIndexVisible(true)}>
-            <ArrowLeft size={16} /> Themenliste
-          </button>
+        <section className="nb-content" ref={page} tabIndex={-1} aria-labelledby="nb-page-title">
+          <nav className="nb-mobile-path" aria-label="Heftnavigation">
+            <button className="nb-mobile-back" onClick={() => open(null)}>
+              <ArrowLeft size={16} /> {needle ? 'Suchergebnisse' : 'Themenliste'}
+            </button>
+            {parentTopic && (
+              <button onClick={() => openTopic(parentTopic.id)} aria-label={'Zum Thema ' + parentTopic.title}>
+                <Folder size={16} /><span>{parentTopic.title}</span>
+              </button>
+            )}
+          </nav>
           <nav className="nb-crumbs" aria-label="Themenpfad">
             <button onClick={() => open(null)}>{data.trip.name}</button>
             {path.map((t) => (
@@ -424,7 +448,7 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
           {note ? (
             <>
               <div className="nb-title">
-                <h2>{note.title}</h2>
+                <h2 id="nb-page-title">{note.title}</h2>
                 <EditActions
                   noun="Notiz"
                   edit={() => setEditor({ kind: 'note', note, topic: note.topic_id })}
@@ -453,7 +477,7 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
           ) : area ? (
             <>
               <div className="nb-title">
-                <h2>{area.name}</h2>
+                <h2 id="nb-page-title">{area.name}</h2>
                 <EditActions
                   noun="Gebiet"
                   edit={() => setEditor({ kind: 'area', area })}
@@ -491,7 +515,7 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
           ) : topic ? (
             <>
               <div className="nb-title">
-                <h2>{topic.title}</h2>
+                <h2 id="nb-page-title">{topic.title}</h2>
                 <EditActions
                   noun="Thema"
                   edit={() => setEditor({ kind: 'topic', topic, parent: topic.parent_id })}
@@ -536,7 +560,7 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
           ) : (
             <>
               <div className="nb-title">
-                <h2>{topics.length || areas.length ? 'Themenübersicht' : 'Dein Planungsheft'}</h2>
+                <h2 id="nb-page-title">{topics.length || areas.length ? 'Themenübersicht' : 'Dein Planungsheft'}</h2>
               </div>
               {!topics.length && !areas.length ? (
                 <div className="nb-empty">

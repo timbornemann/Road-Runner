@@ -1,5 +1,5 @@
 import { NotebookBacklinks, useNotebookNavigation } from './NotebookNavigation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   BookOpen,
   Bookmark,
@@ -139,7 +139,7 @@ export default function Journal({
   const [deleteEntry, setDeleteEntry] = useState<JournalEntry | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
-  const [indexOpen, setIndexOpen] = useState(false)
+  const dayPicker = useRef<HTMLSelectElement>(null)
   const { trip, journal_entries: entries } = data
   const dates = [...new Set(entries.map((entry) => entry.date))].sort()
   const activeDay = dates.includes(chosenDay) ? chosenDay : dates.at(-1) || ''
@@ -147,11 +147,15 @@ export default function Journal({
   const dayEntries = entries.filter((entry) => entry.date === activeDay)
   const detail = data.stops.find((stop) => stop.id === detailId)
 
-  function readDay(day: string) {
+  function readDay(day: string, fromFooter = false) {
     setChosenDay(day)
     setTab('Tagebuch')
-    setIndexOpen(false)
     setDetailId(null)
+    if (fromFooter) {
+      requestAnimationFrame(() => {
+        if (dayPicker.current?.getClientRects().length) dayPicker.current.focus()
+      })
+    }
   }
   async function confirmDelete() {
     if (!deleteEntry || deleting) return
@@ -172,8 +176,14 @@ export default function Journal({
     <section className="journal-page">
       <header className="journal-heading">
         <h1>Reisetagebuch</h1>
-        <button className="btn btn-primary" onClick={() => setEditor({ initialDate: localDate() })}>
-          <Feather size={17} /> Eintrag schreiben
+        <button
+          className="btn btn-primary"
+          aria-label="Eintrag schreiben"
+          onClick={() => setEditor({ initialDate: localDate() })}
+        >
+          <Feather size={17} />
+          <span className="journal-write-label">Eintrag schreiben</span>
+          <span className="journal-write-short">Schreiben</span>
         </button>
       </header>
       <nav className="journal-tabs" aria-label="Tagebuchansichten">
@@ -185,7 +195,7 @@ export default function Journal({
         ))}
       </nav>
       {tab === 'Tagebuch' && (
-        <div className={'journal-book' + (indexOpen ? ' index-open' : '')}>
+        <div className="journal-book">
           <aside className="journal-leaf journal-index">
             <div className="journal-binding-mark" aria-hidden="true">
               <Bookmark size={16} />
@@ -203,16 +213,6 @@ export default function Journal({
             <div className="journal-index-heading">
               <h3>Tagesseiten</h3>
               <span>{dates.length}</span>
-              {dates.length > 0 && (
-                <button
-                  className="journal-index-toggle"
-                  aria-label="Inhaltsverzeichnis"
-                  aria-expanded={indexOpen}
-                  onClick={() => setIndexOpen((open) => !open)}
-                >
-                  {indexOpen ? 'Schließen' : 'Öffnen'}
-                </button>
-              )}
             </div>
             <div className="journal-index-content">
               {dates.length ? (
@@ -244,6 +244,39 @@ export default function Journal({
           <section className="journal-leaf journal-reading" aria-label="Tagebuchseite">
             {activeDay ? (
               <>
+                <nav className="journal-day-picker" aria-label="Tagesseiten">
+                  <button
+                    className="btn-icon"
+                    disabled={index < 1}
+                    aria-label="Vorherige Tagesseite"
+                    onClick={() => readDay(dates[index - 1])}
+                  >
+                    <ChevronLeft size={20} />
+                  </button>
+                  <label>
+                    <span>Seite {index + 1} von {dates.length}</span>
+                    <select
+                      ref={dayPicker}
+                      aria-label="Tagesseite auswählen"
+                      value={activeDay}
+                      onChange={event => readDay(event.target.value)}
+                    >
+                      {dates.map(day => (
+                        <option key={day} value={day}>
+                          {germanDate(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    className="btn-icon"
+                    disabled={index >= dates.length - 1}
+                    aria-label="Nächste Tagesseite"
+                    onClick={() => readDay(dates[index + 1])}
+                  >
+                    <ChevronRight size={20} />
+                  </button>
+                </nav>
                 <header className="journal-dateline">
                   <span>{germanDate(activeDay, { weekday: 'long' })}</span>
                   <h2>{germanDate(activeDay, { day: 'numeric', month: 'long', year: 'numeric' })}</h2>
@@ -270,7 +303,7 @@ export default function Journal({
                   <button
                     disabled={index < 1}
                     aria-label="Vorheriger Tag"
-                    onClick={() => readDay(dates[index - 1])}
+                    onClick={() => readDay(dates[index - 1], true)}
                   >
                     <ChevronLeft size={19} />
                   </button>
@@ -280,7 +313,7 @@ export default function Journal({
                   <button
                     disabled={index >= dates.length - 1}
                     aria-label="Nächster Tag"
-                    onClick={() => readDay(dates[index + 1])}
+                    onClick={() => readDay(dates[index + 1], true)}
                   >
                     <ChevronRight size={19} />
                   </button>

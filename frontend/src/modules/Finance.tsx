@@ -217,6 +217,7 @@ export default function Finance({
                     <IconButton
                       icon={Check}
                       label={`${e.title} bezahlen`}
+                      caption="Bezahlen"
                       onClick={() => setEditor({ item: e, pay: true })}
                     />
                   )}

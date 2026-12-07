@@ -175,5 +175,5 @@ export function useTagView<T extends Tagged>(items: T[]) {
       </button>
     </div>
   )
-  return { filtered, groups, grouped, active: filter !== all, controls }
+  return { filtered, groups, grouped, active: filter !== all, hasTags: labels.length > 0, controls }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react'
-import { CarFront, Crosshair, Expand, Layers3, Minimize, Route as RouteIcon } from 'lucide-react'
+import { CarFront, Crosshair, Expand, Layers3, MapPinPlus, Minimize, Route as RouteIcon, SlidersHorizontal, X } from 'lucide-react'
 import { api, type RouteStage, type Stop } from './shared'
 import { TripMap, type Coordinates } from './TripMap'
 import './route-map.css'
@@ -38,6 +38,7 @@ interface Props {
   onToggleFullscreen: () => void
   fullscreenButtonRef: RefObject<HTMLButtonElement | null>
   focusRequest: number
+  mobileMap: boolean
 }
 
 const distanceFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })
@@ -55,13 +56,21 @@ const gapLabels = {
 
 export default function RoadRouteMap({
   tripId, stages, route, visibleIds, onPick, onSelect, selected, detail, onDismiss,
-  fullscreen, onToggleFullscreen, fullscreenButtonRef, focusRequest,
+  fullscreen, onToggleFullscreen, fullscreenButtonRef, focusRequest, mobileMap,
 }: Props) {
   const [roads, setRoads] = useState(false)
   const [stageId, setStageId] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState<RoadState | null>(null)
   const [fitRequest, setFitRequest] = useState(0)
+  const [placing, setPlacing] = useState(false)
+  const [options, setOptions] = useState(false)
+  useEffect(() => {
+    if (!mobileMap || selected) {
+      setPlacing(false)
+      setOptions(false)
+    }
+  }, [mobileMap, selected])
   const requestedStage = stages.find((s) => String(s.id) === stageId)
   const outsideStage = !!(requestedStage && selected && selected.stage_id !== requestedStage.id)
   const stage = outsideStage ? undefined : requestedStage
@@ -118,11 +127,17 @@ export default function RoadRouteMap({
   }, [roads, selected, visibleIds])
   function fit() {
     onDismiss()
+    setPlacing(false)
+    setOptions(false)
     setFitRequest((previous) => previous + 1)
+  }
+  function showRoads(enabled: boolean) {
+    setRoads(enabled)
+    setOptions(false)
   }
   const fullscreenLabel = fullscreen ? 'Vollbild beenden' : 'Karte im Vollbild öffnen'
   return (
-    <section className="rr-map-card rr-road-map-workspace" aria-label="Routenkarte">
+    <section id="route-map" className="rr-map-card rr-road-map-workspace" aria-label="Routenkarte">
       <div className="rr-road-map-tools">
         <div className="rr-road-map-buttons">
           <button type="button" className="rr-map-command" onClick={fit}
@@ -133,29 +148,58 @@ export default function RoadRouteMap({
             aria-pressed={fullscreen} aria-label={fullscreenLabel} title={fullscreenLabel}>
             {fullscreen ? <Minimize size={17} /> : <Expand size={17} />}
           </button>
+          {mobileMap && (
+            <>
+              <button type="button" className="rr-map-command" aria-pressed={placing}
+                aria-label="Stopp auf Karte setzen" title="Stopp auf Karte setzen" onClick={() => {
+                  onDismiss()
+                  setOptions(false)
+                  setPlacing(!placing)
+                }}>
+                <MapPinPlus size={18} />
+              </button>
+              <button type="button" className="rr-map-command" aria-label="Kartenansicht einstellen"
+                title="Kartenansicht einstellen" aria-controls="route-map-options" aria-expanded={options}
+                onClick={() => {
+                  setPlacing(false)
+                  setOptions(!options)
+                }}>
+                <SlidersHorizontal size={18} />
+              </button>
+            </>
+          )}
         </div>
-        {stages.length > 0 && (
-          <label className="rr-route-scope" title={stage?.name ?? 'Gesamte Route'}>
-            <Layers3 size={16} />
-            <select aria-label="Kartenausschnitt nach Etappe" value={stage?.id ?? ''} onChange={(e) => {
-              onDismiss()
-              setStageId(e.target.value)
-              setFitRequest((previous) => previous + 1)
-            }}>
-              <option value="">Gesamte Route</option>
-              {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-          </label>
-        )}
-        <div className="rr-road-map-modes" role="group" aria-label="Kartenverlauf">
-          <button aria-label="Reihenfolge" title="Reihenfolge" aria-pressed={!roads} onClick={() => setRoads(false)}>
-            <RouteIcon size={15} /><span>Reihenfolge</span>
-          </button>
-          <button aria-label="Straßenverlauf" title="Straßenverlauf" aria-pressed={roads} onClick={() => setRoads(true)}>
-            <CarFront size={15} /><span>Straßenverlauf</span>
-          </button>
+        <div id="route-map-options" className="rr-road-options" hidden={mobileMap && !options}>
+          {stages.length > 0 && (
+            <label className="rr-route-scope" title={stage?.name ?? 'Gesamte Route'}>
+              <Layers3 size={16} />
+              <select aria-label="Kartenausschnitt nach Etappe" value={stage?.id ?? ''} onChange={(e) => {
+                onDismiss()
+                setStageId(e.target.value)
+                setOptions(false)
+                setFitRequest((previous) => previous + 1)
+              }}>
+                <option value="">Gesamte Route</option>
+                {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </label>
+          )}
+          <div className="rr-road-map-modes" role="group" aria-label="Kartenverlauf">
+            <button aria-label="Reihenfolge" title="Reihenfolge" aria-pressed={!roads} onClick={() => showRoads(false)}>
+              <RouteIcon size={15} /><span>Reihenfolge</span>
+            </button>
+            <button aria-label="Straßenverlauf" title="Straßenverlauf" aria-pressed={roads} onClick={() => showRoads(true)}>
+              <CarFront size={15} /><span>Straßenverlauf</span>
+            </button>
+          </div>
         </div>
       </div>
+      {placing && mobileMap && (
+        <div className="pl-pick-notice rr-pick-notice" role="status">
+          Position des Stopps antippen
+          <button aria-label="Platzieren abbrechen" onClick={() => setPlacing(false)}><X size={17} /></button>
+        </div>
+      )}
       <div className="rr-route-map">
         <TripMap
           stops={stops}
@@ -164,7 +208,10 @@ export default function RoadRouteMap({
           roadLegs={roads ? result?.legs : undefined}
           connectStops={!roads}
           onSelect={onSelect}
-          onPick={(coords) => onPick(coords, stage)}
+          onPick={!mobileMap || placing ? (coords) => {
+            setPlacing(false)
+            onPick(coords, stage)
+          } : undefined}
           popup={selected ? { stop: selected, content: detail } : null}
           onDismiss={onDismiss}
           fitRequest={fitRequest}

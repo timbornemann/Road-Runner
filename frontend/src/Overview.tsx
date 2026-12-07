@@ -31,6 +31,7 @@ import { tripDates, tripStatus } from './Trips'
 export type Page = 'overview' | 'notebook' | 'places' | 'route' | 'journal' | 'purchases' | 'pantry' | 'finance' | 'mobility'
 type Actions = {
   data: TripData
+  compact: boolean
   go: (page: Page) => void
   quick: (kind: 'expense' | 'fuel') => void
   edit: () => void
@@ -130,7 +131,7 @@ function dayNumber(date: string) {
   return Date.parse(date + 'T00:00:00Z') / 86_400_000
 }
 
-export default function Overview({ data, go, quick, edit }: Actions) {
+export default function Overview({ data, compact, go, quick, edit }: Actions) {
   const { trip, expenses } = data
   const [mapStop, setMapStop] = useState<Stop | null>(null)
   const today = localDate()
@@ -161,7 +162,7 @@ export default function Overview({ data, go, quick, edit }: Actions) {
     <div className="overview">
       <div className="overview-title">
         <h1>Reiseübersicht</h1>
-        <QuickAdd quick={quick} />
+        {!compact && <QuickAdd quick={quick} />}
       </div>
       <div className="overview-summary">
         <section className={'trip-hero' + (trip.is_demo ? '' : ' personal-hero')} aria-label="Aktuelle Reise">
@@ -189,6 +190,27 @@ export default function Overview({ data, go, quick, edit }: Actions) {
           </button>
           {trip.is_demo && <span className="demo-mark">Beispielreise</span>}
         </section>
+        {compact && (
+          <div className="mobile-overview-actions">
+            {next && (
+              <a className="mobile-next-stop" href={navUrl(next)} target="_blank" rel="noreferrer"
+                aria-label={'Navigation starten zu ' + next.title}>
+                <span className="next-stop-icon"><Navigation size={20} /></span>
+                <span><small>Nächster Stopp{next.time ? ' · ' + next.time.slice(0, 5) : ''}</small>
+                  <strong>{next.title}</strong></span>
+                <ArrowRight size={18} />
+              </a>
+            )}
+            <div className="mobile-capture">
+              <button className="btn btn-primary" onClick={() => quick('expense')}>
+                <Wallet size={17} /> Ausgabe erfassen
+              </button>
+              <button className="btn btn-secondary" onClick={() => quick('fuel')}>
+                <Fuel size={17} /> Tanken
+              </button>
+            </div>
+          </div>
+        )}
         <div className="stats-grid">
           <Stat
             icon={CalendarDays}

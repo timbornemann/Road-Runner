@@ -13,7 +13,6 @@ import {
   GripVertical,
   Layers3,
   List,
-  Map as MapIcon,
   MapPin,
   Navigation,
   Pencil,
@@ -39,6 +38,8 @@ import { NotebookBacklinks, useNotebookNavigation } from './NotebookNavigation'
 import { getCoordinates, type Coordinates } from './TripMap'
 import VisitEditor from './VisitEditor'
 import RoadRouteMap from './RoadRouteMap'
+import MapPaneSwitcher from './MapPaneSwitcher'
+import { useCompactLayout } from './viewport'
 import useMapFullscreen from './useMapFullscreen'
 export { TripMap } from './TripMap'
 import './route.css'
@@ -100,6 +101,7 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
   const numbers = new Map(route.map((stop, index) => [stop.id, index + 1]))
   const mapped = selected && numbers.has(selected.id) && getCoordinates(selected) ? selected : null
   const [mobilePane, setMobilePane] = useState<'list' | 'map'>(mapped || initialMap ? 'map' : 'list')
+  const compact = useCompactLayout()
   const { fullscreen, toggleFullscreen, fullscreenButtonRef } = useMapFullscreen(
     Boolean(editor || remove || manageStages || (selected && !mapped)),
   )
@@ -346,8 +348,17 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
   )
   return (
     <section className="rr-route-page" aria-label="Routenplanung">
+      {compact && !fullscreen && (
+        <MapPaneSwitcher listLabel="Routenplan" listId="route-list" mapId="route-map"
+          listActive={mobilePane === 'list'} onChange={(list) => {
+            const pane = list ? 'list' : 'map'
+            if (pane === mobilePane) return
+            dismiss()
+            setMobilePane(pane)
+          }} />
+      )}
       <div className={'rr-route-layout rr-pane-' + mobilePane + (fullscreen ? ' rr-route-full' : '')}>
-        <aside className="rr-itinerary" aria-label="Route und Etappen">
+        <aside id="route-list" className="rr-itinerary" aria-label="Route und Etappen">
           <header className="rr-page-lead">
             <div>
               <h1>Routenplanung</h1>
@@ -488,6 +499,7 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
           onPick={create}
           onSelect={selectVisit}
           focusRequest={focusRequest}
+          mobileMap={compact && mobilePane === 'map'}
           selected={mapped}
           detail={visitDetails}
           onDismiss={dismiss}
@@ -495,15 +507,6 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
           onToggleFullscreen={toggleFullscreen}
           fullscreenButtonRef={fullscreenButtonRef}
         />
-        {!fullscreen && (
-          <button className="rr-mobile-switch" onClick={() => {
-            dismiss()
-            setMobilePane(mobilePane === 'map' ? 'list' : 'map')
-          }}>
-            {mobilePane === 'map' ? <List size={16} /> : <MapIcon size={16} />}
-            {mobilePane === 'map' ? 'Etappen und Stopps' : 'Karte anzeigen'}
-          </button>
-        )}
       </div>
       {manageStages && (
         <StageManager

@@ -98,6 +98,7 @@ export function PurchaseForm({
         <Field label="Menge">
           <input
             type="number"
+            inputMode="decimal"
             min="0.001"
             step="0.001"
             required
@@ -209,6 +210,7 @@ export default function Purchases() {
                       <IconButton
                         icon={Check}
                         label={`${p.title} als gekauft abhaken`}
+                        caption="Gekauft"
                         onClick={() => setEditor({ item: p, complete: true })}
                       />
                     )}

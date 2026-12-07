@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import type { LucideIcon } from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
+import { ChevronDown, ListFilter, type LucideIcon } from 'lucide-react'
 import { useTagView } from '../Tags'
 import { Empty } from './ui'
 
@@ -15,9 +15,28 @@ export default function TaggedList<T extends { tags: string[] }>({
   children: (item: T) => ReactNode
 }) {
   const view = useTagView(items)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filtersId = useId()
   return (
     <>
-      {view.controls && <div className="rr-m-list-controls">{view.controls}</div>}
+      {(view.hasTags || view.active || view.grouped) && (
+        <div className="rr-m-list-controls">
+          <button
+            type="button"
+            className="rr-m-filter-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls={filtersId}
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            <ListFilter size={16} aria-hidden="true" />
+            {view.active ? 'Tagfilter aktiv' : view.grouped ? 'Tags gruppiert' : 'Tagfilter'}
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+          <div className="rr-m-filter-options" id={filtersId}>
+            {view.controls}
+          </div>
+        </div>
+      )}
       {view.filtered.length === 0 ? (
         <Empty icon={emptyIcon} text={view.active ? 'Keine passenden Einträge für diesen Tag.' : emptyText} />
       ) : (

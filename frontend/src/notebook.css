@@ -187,7 +187,8 @@
 .nb-crumbs button:hover {
   text-decoration: underline;
 }
-.nb-mobile-back {
+.nb-mobile-path,
+.nb-index-action-label {
   display: none;
 }
 .nb-title {
@@ -438,7 +439,7 @@
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-@media (max-width: 780px) {
+@media (max-width: 780px), (pointer: coarse) and (max-width: 1000px) {
   .nb-layout {
     display: block;
     min-height: 0;
@@ -451,13 +452,53 @@
   .nb-show-page .nb-index {
     display: none;
   }
-  .nb-mobile-back {
+  .nb-head-actions,
+  .nb-crumbs {
+    display: none;
+  }
+  .nb-index .nb-section-head .btn-icon {
     display: inline-flex;
-    min-height: 40px;
-    margin-bottom: 0.5rem;
-    padding: 0 0.25rem 0 0;
-    color: var(--green);
+    gap: 0.3rem;
+    width: auto;
+    padding-inline: 0.55rem;
     font-weight: 650;
+    color: var(--green);
+  }
+  .nb-index-action-label {
+    display: inline;
+  }
+  .nb-mobile-path {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .nb-mobile-path button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    min-height: 44px;
+    border: 0;
+    padding: 0 0.4rem;
+    border-radius: 6px;
+    background: var(--nb-sage);
+    color: var(--green);
+    font-weight: 600;
+  }
+  .nb-mobile-path .nb-mobile-back {
+    flex-shrink: 0;
+    padding-left: 0;
+    background: transparent;
+  }
+  .nb-mobile-path button span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .nb-mobile-path svg,
+  .nb-branch-title svg {
+    flex-shrink: 0;
   }
   .nb-index nav {
     max-height: none;
@@ -465,6 +506,25 @@
   .nb-tree ul {
     margin-left: 0.65rem;
     padding-left: 0.25rem;
+  }
+  .nb-tree ul ul ul ul {
+    margin-left: 0;
+    padding-left: 0;
+  }
+  .nb-branch-toggle {
+    flex-basis: 44px;
+  }
+  .nb-branch-title {
+    min-width: 0;
+  }
+  .nb-search input {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+  .nb-shell :is(.btn-icon, .text-link),
+  .nb-format button {
+    min-width: 44px;
+    min-height: 44px;
   }
   .nb-branch-toggle,
   .nb-branch-title,
@@ -475,5 +535,20 @@
   .nb-head {
     gap: 0.85rem;
     margin-bottom: 0.9rem;
+  }
+}
+@media (max-width: 420px) {
+  .nb-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
+    padding-bottom: 0.45rem;
+  }
+  .nb-entry small {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }

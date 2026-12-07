@@ -120,13 +120,20 @@
   color: #28573b;
   border-color: #a2b79f;
 }
-@media (max-width: 590px) {
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1000px) {
   .tag-filter,
   .tag-group-toggle,
-  .tag-filter select {
-    min-height: 40px;
+  .tag-filter select,
+  .tag-suggestions button,
+  .tag-editor > input {
+    min-height: 44px;
   }
+  .tag-filter select,
   .tag-editor > input {
     font-size: 16px;
+  }
+  .tag-suggestions button {
+    padding-inline: 10px;
+    font-size: 0.82rem;
   }
 }

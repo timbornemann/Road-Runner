@@ -177,6 +177,7 @@ function Checkout({
             <input
               type="number"
               aria-label={`Gekaufte Menge ${item.name}`}
+              inputMode="decimal"
               step="0.001"
               required
               min="0.001"
@@ -221,6 +222,11 @@ export default function Pantry() {
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id - a.id)
   const toggle = (id: number) =>
     setSelected((prev) => (prev.includes(id) ? prev.filter((n) => n !== id) : [...prev, id]))
+  const checkoutButton = selection.length > 0 && (
+    <button className="rr-m-button primary compact" onClick={() => setCheckout(selection)}>
+      <CheckCheck size={17} /> Einkauf abschließen ({selection.length})
+    </button>
+  )
   return (
     <div className="rr-module">
       <Header
@@ -269,12 +275,14 @@ export default function Pantry() {
                         <IconButton
                           icon={CircleMinus}
                           label={`${item.name} verbrauchen`}
+                          caption="Verbrauchen"
                           onClick={() => setConsume(item)}
                         />
                       )}
                       <IconButton
                         icon={ShoppingCart}
                         label={`${item.name} nachkaufen`}
+                        caption="Nachkaufen"
                         onClick={() => setEditor({ shelf: 'shopping', prefill: item })}
                       />
                       <IconButton
@@ -300,14 +308,7 @@ export default function Pantry() {
           <>
             <Card
               title="Einkaufsliste"
-              action={
-                selection.length > 0 ? (
-                  <button className="rr-m-button primary compact" onClick={() => setCheckout(selection)}>
-                    <CheckCheck size={16} />
-                    Einkauf abschließen ({selection.length})
-                  </button>
-                ) : undefined
-              }
+              action={checkoutButton && <div className="rr-m-checkout-top">{checkoutButton}</div>}
             >
               {open.length > 0 && (
                 <p className="rr-m-card-tip">
@@ -348,6 +349,7 @@ export default function Pantry() {
                   </div>
                 )}
               </TaggedList>
+              {checkoutButton && <div className="rr-m-checkout-bar">{checkoutButton}</div>}
             </Card>
             {purchased.length > 0 && <Card title="Eingekaufte Artikel im Planungsheft">
               {purchased.map(item => <Row key={item.id} title={item.name} detail="Eingekauft" target={{kind: 'shopping', id: item.id}} />)}

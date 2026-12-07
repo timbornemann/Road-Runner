@@ -175,11 +175,12 @@ export function TripMap({
       const pin = document.createElement('span')
       pin.className = 'rr-pin rr-pin-' + style + (active ? ' rr-pin-selected' : '')
       pin.textContent = group.length === 1 ? number : number + '+'
+      const size = window.matchMedia('(pointer: coarse)').matches ? 44 : 34
       const icon = L.divIcon({
         className: 'rr-map-marker',
         html: pin,
-        iconSize: [34, 34],
-        iconAnchor: [17, 17],
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
       })
       const label = document.createElement('span')
       label.textContent = group.length === 1 ? stop.title : group.length + ' Einträge an diesem Ort'

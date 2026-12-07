@@ -320,6 +320,7 @@ export default function Mobility({ startFuel, onHandled }: { startFuel: boolean;
                       <IconButton
                         icon={Check}
                         label={`${r.title} als erledigt markieren`}
+                        caption="Abhaken"
                         onClick={() => setFinish(r)}
                       />
                     )}

@@ -203,62 +203,31 @@ export function Modal({
   onClose: () => void
   children: ReactNode
 }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const close = useRef(onClose)
-  close.current = onClose
+  const ref = useRef<HTMLDialogElement>(null)
+  const pressedBackdrop = useRef(false)
   const titleId = useId()
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const focusable = () =>
-      Array.from(
-        ref.current?.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]',
-        ) ?? [],
-      ).filter((el) => el.getClientRects().length > 0)
-    ;(ref.current?.querySelector<HTMLElement>('input,select,textarea') ?? ref.current)?.focus()
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        close.current()
-      }
-      if (e.key !== 'Tab') return
-      const nodes = focusable()
-      if (!nodes.length) {
-        e.preventDefault()
-        return
-      }
-      if (e.shiftKey && (document.activeElement === nodes[0] || document.activeElement === ref.current)) {
-        e.preventDefault()
-        nodes.at(-1)?.focus()
-      } else if (!e.shiftKey && document.activeElement === nodes.at(-1)) {
-        e.preventDefault()
-        nodes[0].focus()
-      }
+    const dialog = ref.current
+    if (!dialog) return
+    dialog.showModal()
+    if (window.matchMedia('(pointer: fine)').matches) {
+      dialog.querySelector<HTMLElement>('input:not([type="hidden"]):not(:disabled),select,textarea')?.focus({ preventScroll: true })
     }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = previousOverflow
-      before?.focus()
-    }
+    return () => dialog.close()
   }, [])
   return createPortal(
-    <div
+    <dialog
       className="modal-backdrop"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
+      ref={ref}
+      aria-labelledby={titleId}
+      onCancel={e => { e.preventDefault(); onClose() }}
+      onPointerDown={e => { pressedBackdrop.current = e.target === e.currentTarget }}
+      onClick={(e) => {
+        if (pressedBackdrop.current && e.target === e.currentTarget) onClose()
+        pressedBackdrop.current = false
       }}
     >
-      <div
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        ref={ref}
-      >
+      <div className="modal">
         <div className="modal-header">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="btn-icon" aria-label="Schließen" onClick={onClose}>
@@ -267,7 +236,7 @@ export function Modal({
         </div>
         {children}
       </div>
-    </div>,
+    </dialog>,
     document.body,
   )
 }

@@ -5,7 +5,6 @@ import {
   Crosshair,
   Expand,
   List,
-  Map as MapIcon,
   MapPin,
   MapPinPlus,
   Minimize,
@@ -16,6 +15,8 @@ import {
 } from 'lucide-react'
 import { api, Modal, type Place, type TripData } from './shared'
 import PlaceMapDetails from './PlaceMapDetails'
+import MapPaneSwitcher from './MapPaneSwitcher'
+import { useCompactLayout } from './viewport'
 import useMapFullscreen from './useMapFullscreen'
 import PlaceEditor from './PlaceEditor'
 import PlacesMap, { geoKey, type Focus, type GeoResult, type Viewport } from './PlacesMap'
@@ -45,6 +46,7 @@ export default function Places({ data, reload, notify, initialPlaceId, onOpenVis
   const [planned, setPlanned] = useState('')
   const [filters, setFilters] = useState(false)
   const [mobileList, setMobileList] = useState(false)
+  const compact = useCompactLayout()
   const [view, setView] = useState<Viewport | null>(null)
   const selectedPlace = data.places.find((p) => p.id === selected)
   const unplaced = selectedPlace && (selectedPlace.lat === null || selectedPlace.lon === null)
@@ -208,8 +210,17 @@ export default function Places({ data, reload, notify, initialPlaceId, onOpenVis
   )
   return (
     <section className="places-page" aria-label="Ortekarte">
+      {compact && !fullscreen && (
+        <MapPaneSwitcher listLabel="Orte & Suche" listId="places-list" mapId="places-map"
+          listActive={mobileList} onChange={(list) => {
+            if (list === mobileList) return
+            dismiss()
+            setPlacing(null)
+            setMobileList(list)
+          }} />
+      )}
       <div className={'pl-atlas' + (fullscreen ? ' pl-full' : '') + (mobileList ? ' pl-list-visible' : '')}>
-        <aside className="pl-panel" aria-label="Ortssammlung und Suche">
+        <aside id="places-list" className="pl-panel" aria-label="Ortssammlung und Suche">
           <header className="pl-head">
             <div>
               <h1>Ortekarte</h1>
@@ -370,7 +381,7 @@ export default function Places({ data, reload, notify, initialPlaceId, onOpenVis
             />
           )}
         </aside>
-        <div className="pl-map-wrap" ref={mapWrap}>
+        <div id="places-map" className="pl-map-wrap" ref={mapWrap}>
           <PlacesMap
             places={visiblePlaces}
             results={mapResults}
@@ -381,7 +392,10 @@ export default function Places({ data, reload, notify, initialPlaceId, onOpenVis
             onMove={setView}
             onPlace={(p) => (placing ? pick([p.lat!, p.lon!]) : showPlace(p, false))}
             onResult={(result) => placing ? pick([result.lat, result.lon]) : showResult(result, false)}
-            onClick={(coords) => hasDetail && !placing ? dismiss() : pick(coords)}
+            onClick={(coords) => {
+              if (placing || (!compact && !hasDetail)) pick(coords)
+              else dismiss()
+            }}
             popup={point?.lat != null && point.lon != null ? {
               key: selectedPlace ? 'place/' + selectedPlace.id : 'geo/' + geoKey(candidate!),
               coords: [point.lat, point.lon],
@@ -455,19 +469,6 @@ export default function Places({ data, reload, notify, initialPlaceId, onOpenVis
             </div>
           )}
         </div>
-        {!fullscreen && (
-          <button
-            className="pl-mobile-switch"
-            onClick={() => {
-              dismiss()
-              setPlacing(null)
-              setMobileList(!mobileList)
-            }}
-          >
-            {mobileList ? <MapIcon size={16} /> : <List size={16} />}{' '}
-            {mobileList ? 'Karte anzeigen' : 'Orte und Suche'}
-          </button>
-        )}
       </div>
       {editor && (
         <PlaceEditor

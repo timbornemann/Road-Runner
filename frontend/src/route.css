@@ -231,9 +231,6 @@
   box-shadow: 0 1px 4px #2634271a;
   color: var(--green, #315f47);
 }
-.rr-mobile-switch {
-  display: none;
-}
 .rr-view-options {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -709,7 +706,8 @@
   color: #a44737;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1000px) {
+  .rr-route-page { flex-direction: column; }
   .rr-route-layout {
     display: block;
   }
@@ -722,9 +720,12 @@
   .rr-itinerary {
     height: 100%;
     border-right: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   .rr-itinerary-scroll {
-    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+    flex: none;
+    overflow: visible;
   }
   .rr-pane-list:not(.rr-route-full) .rr-map-card {
     position: absolute;
@@ -735,43 +736,23 @@
   .rr-pane-map .rr-itinerary {
     display: none;
   }
-  .rr-mobile-switch {
-    position: absolute;
-    bottom: calc(15px + env(safe-area-inset-bottom));
-    left: 50%;
-    z-index: 4;
-    transform: translateX(-50%);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    min-height: 40px;
-    padding: 0 14px;
-    border: 1px solid #c7d2c7;
-    border-radius: 22px;
-    background: #fff;
-    color: var(--green);
-    box-shadow: 0 2px 8px #17372a20;
-    font: 650 .84rem var(--display);
-    white-space: nowrap;
+  .rr-order-tools button, .rr-row-tools .rr-row-open, .rr-stop .rr-row-tools .rr-done,
+  .rr-stage-admin-row .btn-icon, .rr-filter-toggle { min-width: 44px; min-height: 44px; }
+  .rr-row-tools { grid-column: 1 / -1; }
+  .rr-stop .rr-row-tools .rr-done { border-radius: 8px; }
+  .rr-done:not(.checked) svg { opacity: .48; }
+  .rr-grip { display: none; }
+  .rr-sequence-toggle button, .rr-page-lead .btn, .rr-detail-toolbar .btn, .rr-text-action,
+  .rr-stage-heading, .rr-active-variant select, .rr-alternatives summary, .rr-journal-action {
+    min-height: 44px;
   }
+  .rr-stage-admin-row { flex-wrap: wrap; }
+  .rr-stage-admin-row > div:first-child { flex-basis: 100%; }
+  .rr-active-variant select { font-size: 1rem; }
 }
-@media (pointer: coarse) {
-  .rr-order-tools button,
-  .rr-row-tools .rr-row-open {
-    min-height: 36px;
-    min-width: 36px;
-  }
-  .rr-stop .rr-row-tools .rr-done {
-    min-width: 31px;
-    min-height: 31px;
-  }
-  .rr-grip {
-    display: none;
-  }
-  .rr-detail-toolbar .btn {
-    min-height: 42px;
-  }
+@media (max-width: 430px) {
+  .rr-form-pair { grid-template-columns: minmax(0, 1fr); }
+  .rr-visit-mode button { white-space: normal; }
 }
 @media (max-height: 540px) {
   .rr-itinerary {

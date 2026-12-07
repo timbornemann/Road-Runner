@@ -40,7 +40,7 @@ export function TripChooser({
       <div className="trip-list">
         {trips.map((trip) => (
           <div className="trip-choice" key={trip.id}>
-            <button onClick={() => choose(trip.id)} className="trip-choice-main">
+            <button onClick={() => choose(trip.id)} className="trip-choice-main" aria-current={trip.id === selected || undefined}>
               <span className="trip-symbol">
                 <MapPin size={20} />
               </span>
@@ -203,6 +203,7 @@ export function TripEditor({
               <input
                 name="budget"
                 type="number"
+                inputMode="decimal"
                 min="0"
                 step="0.01"
                 required

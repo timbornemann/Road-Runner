@@ -142,9 +142,11 @@
 .nb-picker-create {
   flex-wrap: wrap;
 }
-@media (max-width: 650px) {
+@media (max-width: 780px), (pointer: coarse) and (max-width: 1000px) {
   .nb-link-chips button,
-  .notebook-backlinks button {
-    min-height: 2.45rem;
+  .notebook-backlinks button,
+  .nb-picker-list button {
+    min-height: 44px;
+    min-width: 44px;
   }
 }

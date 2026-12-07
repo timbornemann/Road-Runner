@@ -71,7 +71,10 @@ function pin(type: SymbolType, value: string, icons: PlaceIcons, variant: string
     badge.textContent = String(count)
     inner.append(badge)
   }
-  return L.divIcon({ html: inner, className: 'pl-marker', iconSize: [34, 34], iconAnchor: [17, 31] })
+  const size = window.matchMedia('(pointer: coarse)').matches ? 44 : 34
+  return L.divIcon({
+    html: inner, className: 'pl-marker', iconSize: [size, size], iconAnchor: [size / 2, size / 2 + 14],
+  })
 }
 export default function PlacesMap(props: Props) {
   const host = useRef<HTMLDivElement>(null)

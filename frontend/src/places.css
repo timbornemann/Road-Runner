@@ -131,8 +131,7 @@ a.pl-coords {
   display: flex;
   gap: 5px;
 }
-.pl-map-command,
-.pl-mobile-switch {
+.pl-map-command {
   border: 1px solid #c7d2c7;
   background: #fffffff7;
   box-shadow: 0 2px 8px #17372a20;
@@ -490,9 +489,6 @@ a.pl-coords {
   flex-wrap: wrap;
   font-size: 0.8rem;
 }
-.pl-mobile-switch {
-  display: none;
-}
 .pl-editor {
   display: grid;
   gap: 14px;
@@ -594,7 +590,8 @@ a.pl-coords {
   width: 100%;
   cursor: pointer;
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1000px) {
+  .places-page { flex-direction: column; }
   .pl-head h1 {
     display: none;
   }
@@ -608,7 +605,6 @@ a.pl-coords {
   }
   .pl-list-visible:not(.pl-full) .pl-panel {
     display: flex;
-    padding-bottom: calc(59px + env(safe-area-inset-bottom));
   }
   .pl-list-visible:not(.pl-full) .pl-map-wrap {
     position: absolute;
@@ -616,32 +612,21 @@ a.pl-coords {
     visibility: hidden;
     pointer-events: none;
   }
-  .pl-mobile-switch {
-    display: inline-flex;
-    position: absolute;
-    z-index: 3;
-    bottom: calc(17px + env(safe-area-inset-bottom));
-    left: 50%;
-    transform: translateX(-50%);
-    gap: 6px;
-    font-size: 0.84rem;
-    font-weight: 650;
-    padding: 0 13px;
-    border-radius: 22px;
-    white-space: nowrap;
-  }
   .pl-cover {
     max-height: 115px;
   }
-  .pl-symbol-results button {
-    min-height: 40px;
+  .pl-symbol-results { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+  .pl-symbol-results button, .pl-head .btn, .pl-switch button, .pl-map-command,
+  .pl-search, .pl-filters select, .pl-nearby select, .pl-card-actions .btn, .pl-pick-notice button {
+    min-height: 44px;
   }
-  .pl-head .btn {
-    min-height: 40px;
-  }
-  .pl-tabs button {
-    min-height: 38px;
-  }
+  .pl-map-command, .pl-pick-notice button { min-width: 44px; }
+  .pl-search input, .pl-filters select, .pl-nearby select { font-size: 1rem; }
+  .pl-pick-notice { top: 62px; }
+  .pl-head { padding-top: 12px; }
+  .pl-list-visible .pl-panel { overflow-y: auto; overscroll-behavior: contain; }
+  .pl-panel > .pl-items, .pl-panel > .pl-discovery { flex: none; overflow: visible; }
+  .pl-unplaced-card { max-height: calc(100% - 70px); }
 }
 @media (max-height: 550px) {
   .pl-panel {
@@ -654,9 +639,9 @@ a.pl-coords {
   }
 }
 @media (max-width: 430px) {
-  .pl-editor-pair {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
+  .pl-link-fields { grid-template-columns: minmax(0, 1fr) auto; }
+  .pl-link-fields input { grid-column: 1; }
+  .pl-link-fields .btn-icon { grid-column: 2; grid-row: 1 / 3; align-self: center; }
   .pl-editor-pair:has(.pl-symbol-field) {
     grid-template-columns: 1fr;
   }
