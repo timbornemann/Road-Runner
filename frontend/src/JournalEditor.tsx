@@ -90,7 +90,7 @@ export function JournalEditor({
     setStatus('Speichern …')
     setError('')
     try {
-      const payload = { date, title: title.trim(), text: text.trim(), stop_ids: stopIds }
+      const payload = { date, title: title.trim(), text: text.trim() ? text : '', stop_ids: stopIds }
       const existingId = entryId.current
       let firstPending = 0
       if (!existingId) {
@@ -175,7 +175,7 @@ export function JournalEditor({
             </label>
           </div>
           <label className="field">
-            Dein Eintrag
+            Dein Eintrag (Markdown)
             <textarea
               rows={5}
               maxLength={100000}

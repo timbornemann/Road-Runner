@@ -1,12 +1,13 @@
 .pl-place-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 11px;
   min-width: 0;
   color: var(--ink);
   font: 400 0.88rem/1.45 var(--display);
   overflow-wrap: anywhere;
 }
-.pl-place-card p,
+.pl-card-location > p,
 .pl-place-card .tag-chips {
   margin: 0;
 }

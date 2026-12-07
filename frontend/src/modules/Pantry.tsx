@@ -364,6 +364,7 @@ export default function Pantry() {
                       key={r.id}
                       icon={ReceiptText}
                       title={r.title}
+                      notes={r.notes}
                       sub={todayLabel(r.date)}
                       amount={moneyLabel(r.base_amount, data.trip.currency)}
                       detail={r.currency !== data.trip.currency ? moneyLabel(r.amount, r.currency) : undefined}

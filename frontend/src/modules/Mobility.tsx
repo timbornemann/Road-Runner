@@ -223,7 +223,7 @@ function RideForm({ item, fuel, onClose }: { item?: Ride; fuel?: boolean; onClos
           <TagEditor value={tags} onChange={setTags} suggestions={tripTags(data)} />
         </div>
         <Field full label="Notizen">
-          <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea rows={2} placeholder="Markdown möglich" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
         <div className="rr-m-field wide rr-m-checks">
           <label>
@@ -306,6 +306,7 @@ export default function Mobility({ startFuel, onHandled }: { startFuel: boolean;
                 target={{kind: 'mobility', id: r.id}}
                 icon={icons[r.kind] ?? CarFront}
                 title={r.title}
+                notes={r.notes}
                 sub={details.join(' · ')}
                 amount={e ? moneyLabel(e.base_amount, data.trip.currency) : undefined}
                 detail={

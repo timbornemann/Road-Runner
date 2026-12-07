@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { api, dateLabel, localDate, Modal, type Stop, type TripData } from './shared'
 import { JournalEditor } from './JournalEditor'
+import Markdown from './Markdown'
 import { FavoritePlaces, JournalMap, JournalPlaceDetail } from './JournalPlaces'
 import type { JournalEntry } from './journal-types'
 import './journal.css'
@@ -65,7 +66,7 @@ function JournalNote({
         </div>
       </header>
       <div className="journal-note-body">
-        {entry.text && <p className="journal-prose">{entry.text}</p>}
+        {entry.text && <Markdown text={entry.text} className="journal-prose" />}
         {entry.media.length > 0 && (
           <div className="journal-gallery">
             {entry.media.map((media) => (

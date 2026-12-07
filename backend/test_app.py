@@ -36,6 +36,17 @@ class TravelAPI(unittest.TestCase):
     def aggregate(self):
         return self.client.get(self.path).json()
 
+    def test_markdown_whitespace_survives_storage_and_export(self):
+        source = "    Fahrplan.txt\r\n\r\nHafen  \r\nAnleger 2\r\n"
+        self.client.patch(self.path, json={"description": source}).raise_for_status()
+        self.post("journal", {"date": "2027-06-07", "text": source})
+        self.post("purchases", {"title": "Fahrkarte", "estimated_cost": 8, "notes": source})
+        exported = self.client.get(self.path + "/export").json()
+        self.assertEqual(exported["trip"]["description"], source)
+        self.assertEqual(exported["journal_entries"][0]["text"], source)
+        self.assertEqual(exported["purchases"][0]["notes"], source)
+        self.assertEqual(exported["expenses"][0]["notes"], source)
+
     def test_demo_and_restart_migration(self):
         demo, real = self.client.get("/api/trips").json()
         self.assertTrue(demo["is_demo"])

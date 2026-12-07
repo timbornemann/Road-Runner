@@ -1,0 +1,147 @@
+.rr-markdown {
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rr-markdown :where(p, ul, ol, blockquote, pre, hr, .rr-md-table) {
+  margin: 0.65em 0;
+}
+.rr-markdown p {
+  display: block;
+  white-space: normal;
+}
+.rr-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.15em 0 0.35em;
+  font-family: inherit;
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.rr-markdown h1 { font-size: 1.6em; }
+.rr-markdown h2 { font-size: 1.38em; }
+.rr-markdown h3 { font-size: 1.2em; }
+.rr-markdown h4 { font-size: 1.08em; }
+.rr-markdown :is(h5, h6) { font-size: 1em; }
+.rr-markdown :is(ul, ol) {
+  padding-inline-start: 1.65em;
+}
+.rr-markdown li > :is(ul, ol) {
+  margin-block: 0.2em;
+}
+.rr-markdown :is(li, blockquote) > :first-child,
+.rr-markdown > :first-child {
+  margin-top: 0;
+}
+.rr-markdown :is(li, blockquote) > :last-child,
+.rr-markdown > :last-child {
+  margin-bottom: 0;
+}
+.rr-markdown a {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.rr-markdown blockquote {
+  border-inline-start: 3px solid #9ab5a1;
+  padding: 0.15em 0.85em;
+  color: var(--muted);
+}
+.rr-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.rr-markdown code {
+  border-radius: 0.25em;
+  padding: 0.12em 0.3em;
+  background: #edf1ec;
+  color: #284736;
+  font: 0.9em/1.5 ui-monospace, Consolas, monospace;
+}
+.rr-markdown pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 0.75em 0.9em;
+  border: 1px solid var(--line);
+  border-radius: 0.45em;
+  background: #f3f5f2;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.rr-markdown pre code {
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
+}
+.rr-markdown img {
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+.rr-md-table {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.45em;
+}
+.rr-md-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font: inherit;
+}
+.rr-md-table :is(th, td) {
+  min-width: 5.5ch;
+  padding: 0.4em 0.7em;
+  border-inline-end: 1px solid var(--line);
+  border-block-end: 1px solid var(--line);
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.rr-md-table th {
+  background: #edf2eb;
+  text-align: start;
+  font-weight: 700;
+}
+.rr-md-table tbody tr:nth-child(even) {
+  background: #f7f9f6;
+}
+.rr-md-table tr > :last-child { border-inline-end: 0; }
+.rr-md-table tbody tr:last-child > * { border-block-end: 0; }
+.rr-markdown .task-list-item {
+  list-style: none;
+}
+.rr-markdown .rr-md-task {
+  display: inline-flex;
+  gap: 0.5em;
+  align-items: baseline;
+  max-width: 100%;
+  margin-inline-start: -1.65em;
+}
+.rr-md-task:has(input:enabled) {
+  cursor: pointer;
+  padding-block: 0.25em;
+}
+.rr-markdown .rr-md-task input {
+  display: inline-block;
+  flex: none;
+  align-self: flex-start;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0.26em 0 0;
+  accent-color: var(--green);
+}
+.rr-md-task input:checked + span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.rr-markdown .footnotes {
+  margin-top: 1em;
+  border-top: 1px solid var(--line);
+  font-size: 0.92em;
+}
+@media (pointer: coarse) {
+  .rr-md-task:has(input:enabled) { min-height: 44px; align-items: center; }
+  .rr-md-task:has(input:enabled) input { align-self: center; margin-top: 0; }
+}

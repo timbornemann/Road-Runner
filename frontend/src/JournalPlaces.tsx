@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BedDouble, BookOpen, Camera, Check, Heart, ListPlus, MapPin, Search } from 'lucide-react'
 import { api, dateLabel, Modal, type Stop, type TripData } from './shared'
 import { TripMap } from './Route'
+import Markdown from './Markdown'
 
 const placeKinds = {
   sleep: { label: 'Schlafplatz', Icon: BedDouble },
@@ -192,7 +193,7 @@ export function FavoritePlaces({
                 </button>
               </div>
               {stop.address && <p>{stop.address}</p>}
-              {stop.notes && <p className="journal-favorite-note">{stop.notes}</p>}
+              {stop.notes && <Markdown text={stop.notes} className="journal-favorite-note" />}
               {current ? (
                 <button className="text-link" onClick={() => open(stop)}>
                   <BookOpen size={14} /> Ort im Tagebuch öffnen
@@ -254,7 +255,7 @@ export function JournalPlaceDetail({
           {placeKinds[stop.kind].label}
           {stop.address ? ' · ' + stop.address : ''}
         </p>
-        {stop.notes && <p>{stop.notes}</p>}
+        {stop.notes && <Markdown text={stop.notes} className="journal-prose" />}
         <button
           className={'btn btn-secondary journal-heart' + (liked ? ' is-favorite' : '')}
           aria-pressed={liked}

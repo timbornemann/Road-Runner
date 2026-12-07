@@ -119,7 +119,7 @@ export function PurchaseForm({
           <TagEditor value={tags} onChange={setTags} suggestions={tripTags(data)} />
         </div>
         <Field full label="Notizen">
-          <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea rows={2} placeholder="Markdown möglich" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
         {!complete && (
           <div className="rr-m-field wide rr-m-checks">
@@ -195,7 +195,8 @@ export default function Purchases() {
                 target={{kind: 'purchase', id: p.id}}
                 icon={p.done ? CheckCheck : ShoppingBag}
                 title={p.title}
-                sub={`${qty(p.quantity)} ${p.unit || 'Stk.'}${p.notes ? ` · ${p.notes}` : ''}`}
+                sub={`${qty(p.quantity)} ${p.unit || 'Stk.'}`}
+                notes={p.notes}
                 amount={e ? moneyLabel(e.base_amount, data.trip.currency) : undefined}
                 detail={
                   e?.currency && e.currency !== data.trip.currency

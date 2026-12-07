@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { TripMap } from './Route'
+import Markdown from './Markdown'
 import { activeRoute, localDate, money, navUrl, type Stop, type TripData } from './shared'
 import { tripDates, tripStatus } from './Trips'
 
@@ -229,6 +230,12 @@ export default function Overview({ data, go, quick, edit }: Actions) {
           />
         </div>
       </div>
+      {trip.description?.trim() && (
+        <details className="panel trip-notes">
+          <summary>Reisenotizen</summary>
+          <Markdown text={trip.description} />
+        </details>
+      )}
       <div className="overview-columns">
         <section className="panel dash-panel">
           <header className="panel-heading">

@@ -118,7 +118,7 @@ export function TripEditor({
       const payload = {
         name: String(form.get('name')).trim(),
         region: String(form.get('region')).trim(),
-        description: String(form.get('description')).trim(),
+        description: String(form.get('description') ?? ''),
         start_date: start || null,
         end_date: form.get('end') || null,
         budget: Number(form.get('budget')),
@@ -219,7 +219,7 @@ export function TripEditor({
             </label>
             <label className="field wide">
               Notizen
-              <textarea name="description" rows={2} defaultValue={trip?.description} />
+              <textarea name="description" rows={2} placeholder="Markdown möglich" defaultValue={trip?.description} />
             </label>
           </div>
           {error && (

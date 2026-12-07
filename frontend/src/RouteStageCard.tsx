@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, MapPin, Plus } from 'lucide-react'
 import type { RouteStage, Stop } from './shared'
 import { NotebookBacklinks } from './NotebookNavigation'
+import Markdown from './Markdown'
 
 interface Props {
   stage: RouteStage
@@ -50,7 +51,7 @@ export default function RouteStageCard({
       </h2>
       {open && (
         <div className="rr-stage-content">
-          {stage.notes && <p>{stage.notes}</p>}
+          {stage.notes && <Markdown text={stage.notes} className="rr-stage-notes" />}
           <NotebookBacklinks target={{kind: 'stage', id: stage.id}} />
           {active && (
             <label className="rr-active-variant">
@@ -69,7 +70,7 @@ export default function RouteStageCard({
               </select>
             </label>
           )}
-          {active?.notes && <p>{active.notes}</p>}
+          {active?.notes && <Markdown text={active.notes} className="rr-stage-notes" />}
           {active && <NotebookBacklinks target={{kind: 'variant', id: active.id}} />}
           {children}
           <button className="rr-text-action" onClick={() => onAdd(stage.active_variant_id)}>
@@ -81,7 +82,7 @@ export default function RouteStageCard({
               {alternatives.map((variant) => (
                 <div className="rr-alternative" key={variant.id}>
                   <strong>{variant.name}</strong>
-                  {variant.notes && <p>{variant.notes}</p>}
+                  {variant.notes && <Markdown text={variant.notes} className="rr-stage-notes" />}
                   <NotebookBacklinks target={{kind: 'variant', id: variant.id}} />
                   {stops
                     .filter((stop) => !stop.saved && stop.variant_id === variant.id)

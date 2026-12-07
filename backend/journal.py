@@ -43,7 +43,7 @@ def migrate(con):
 class JournalEntry(models.Form):
     date: dt.date
     title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=250)] = ""
-    text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100000)] = ""
+    text: Annotated[str, StringConstraints(max_length=100000)] = ""
     stop_ids: list[Annotated[int, Field(gt=0)]] = Field(default_factory=list)
 
 

@@ -29,6 +29,19 @@ Beim ersten Start erscheint die gekennzeichnete Beispielreise **Dolomiten-Roadtr
 - **Tags** lassen sich in den Eingabeformularen mit Komma trennen oder aus Vorschlägen wählen. Jede Liste bietet Tagfilter und Gruppierung. Anschaffungen und Fahrten teilen ihre Tags mit der Finanzbuchung. Beim Einkauf übernimmt der Vorrat die Artikel-Tags und der Bon erhält die Tags der gekauften Artikel.
 - **Reise exportieren** lädt die Reise im JSON-Format 5 herunter. `places` enthält die Orte der Reise, `visits` referenziert sie über `place_id`. Titelbilder stehen unter `place_image_content`, jeweils einmal pro Ort. Der Export umfasst auch Etappen und Varianten, das Planungsheft, Tagebuchmedien, Favoriten und Finanzen. Beim Update von Schema 4 wird jeder frühere Stopp zu einem Ort mit seiner bisherigen ID. Für eingeplante Stopps entsteht zusätzlich ein Besuch. Bestehende Verweise und Daten im Volume werden übernommen.
 
+### Markdown in Reisenotizen
+
+Im **Planungsheft** kannst du mit **Tabelle einfügen** eine Vorlage einsetzen und unter **Vorschau** direkt prüfen, wie deine Notiz aussieht. Diesen Fahrplan kannst du als Beispiel in eine Notiz kopieren.
+
+```markdown
+| Fähre | Abfahrt | Preis |
+| --- | --- | ---: |
+| Bodø → Moskenes | 09:00 | 74 € |
+| Bognes → Lødingen | 11:30 | 22 € |
+```
+
+Auch das Reisetagebuch, Ortsbeschreibungen, Etappen, Varianten und die Notizen zu Reisen, Anschaffungen, Fahrten und Ausgaben zeigen Markdown an. Neben Tabellen kannst du Überschriften, Hervorhebungen, verschachtelte Listen, Zitate, Codeblöcke, Links, Bilder und Fußnoten verwenden. Breite Tabellen lassen sich auf dem Handy seitlich verschieben. Aufgaben wie `- [ ] Fähre buchen` lassen sich in der Leseansicht des Planungshefts direkt abhaken. Der JSON-Export und der MCP-Server liefern den Markdown-Quelltext.
+
 ### Kartendienste im Docker-Betrieb
 
 Für die voreingestellten Dienste ist kein API-Schlüssel erforderlich. Die gespeicherte Sammlung, Besuchsreihenfolge, Bilder und bereits berechnete Straßenabschnitte liegen auf dem Host. Für neue Kartenausschnitte, externe Ortssuchen und neue Fahrstrecken braucht der jeweilige Dienst eine Internetverbindung. Bei der Namenssuche werden Suchbegriff und Kartenmittelpunkt übermittelt, bei der Umgebungssuche Ausschnitt und Kategorie, beim Routing die angefragten Koordinaten. Die Fahrzeit ist ein Planungswert.

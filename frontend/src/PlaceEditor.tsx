@@ -197,7 +197,7 @@ export default function PlaceEditor({ data, existing, initial, createLinked, onC
             </label>
           </div>
           <label className="field">
-            Beschreibung
+            Beschreibung (Markdown)
             <textarea
               rows={3}
               value={description}

@@ -6,6 +6,7 @@ import { NotebookBacklinks, useNotebookNavigation } from './NotebookNavigation'
 import { categoryIcon, PlaceGlyph, type PlaceIcons } from './PlaceSymbols'
 import type { GeoResult } from './PlacesMap'
 import { TagChips } from './Tags'
+import Markdown from './Markdown'
 import { dateLabel, navUrl, type Place, type TripData } from './shared'
 import './place-map-details.css'
 
@@ -82,7 +83,7 @@ export default function PlaceMapDetails({
           </button>
         )}
       </div>
-      {place?.description && <p className="pl-description">{place.description}</p>}
+      {place?.description && <Markdown text={place.description} className="pl-description" />}
       {!!place?.links.length && (
         <ul className="pl-links">
           {place.links.map((link, idx) => (

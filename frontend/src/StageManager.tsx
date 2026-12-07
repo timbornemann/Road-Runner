@@ -174,7 +174,7 @@ export default function StageManager({
             />
           </label>
           <label className="field">
-            Notizen
+            Notizen (Markdown)
             <textarea
               maxLength={16000}
               rows={3}

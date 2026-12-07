@@ -237,6 +237,10 @@
   flex: 1;
   min-width: 0;
 }
+.rr-m-record-notes {
+  margin-top: 0.4rem;
+  font-size: 0.9rem;
+}
 .rr-m-row-info > strong,
 .rr-m-row-total > strong,
 .rr-m-shopping-check strong {

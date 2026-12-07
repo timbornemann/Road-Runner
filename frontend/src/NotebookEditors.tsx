@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Check, Heading, Link as LinkIcon, List, ListChecks, Search, Trash2 } from 'lucide-react'
+import { Check, Eye, Heading, Link as LinkIcon, List, ListChecks, Search, Table2, Trash2 } from 'lucide-react'
+import Markdown from './Markdown'
 import { api, Modal, type TripData } from './shared'
 import {
   positionOrder,
@@ -212,6 +213,7 @@ export function NoteEditor({
   const [base, setBase] = useState(note)
   const [title, setTitle] = useState(note?.title ?? '')
   const [body, setBody] = useState(note?.body ?? '')
+  const [preview, setPreview] = useState(false)
   const [topicId, setTopicId] = useState(initialTopic)
   const [position, setPosition] = useState(note?.position ?? 0)
   const [conflict, setConflict] = useState<NotebookNote | null>(null)
@@ -220,15 +222,34 @@ export function NoteEditor({
   function addFormat(format: (typeof formats)[number]) {
     const el = textarea.current
     if (!el) return
-    const start = el.selectionStart,
-      end = el.selectionEnd
-    const newline = format.suffix === '' && start > 0 && body[start - 1] !== '\n' ? '\n' : ''
-    const content = body.slice(start, end) || format.placeholder
-    setBody(body.slice(0, start) + newline + format.prefix + content + format.suffix + body.slice(end))
+    const { value, selectionStart: start, selectionEnd: end } = el
+    const newline = format.suffix === '' && start > 0 && value[start - 1] !== '\n' ? '\n' : ''
+    const content = value.slice(start, end) || format.placeholder
+    const next = value.slice(0, start) + newline + format.prefix + content + format.suffix + value.slice(end)
+    replaceSource(el, next, start + newline.length + format.prefix.length, content.length)
+  }
+  function addTable() {
+    const el = textarea.current
+    if (!el) return
+    const before = el.value.slice(0, el.selectionEnd)
+    const after = el.value.slice(el.selectionEnd)
+    const leading = before && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : ''
+    const trailing = after && !after.startsWith('\n\n') ? (after.startsWith('\n') ? '\n' : '\n\n') : ''
+    const table = '| Ort | Notiz |\n| --- | --- |\n| Hafen | Abfahrt um 09:00 |'
+    replaceSource(el, before + leading + table + trailing + after, before.length + leading.length + 2, 3)
+  }
+  function replaceSource(el: HTMLTextAreaElement, value: string, selection: number, length: number) {
+    if (value.length > el.maxLength) {
+      el.focus()
+      el.setCustomValidity('Die Notiz darf höchstens 100.000 Zeichen enthalten.')
+      el.reportValidity()
+      el.setCustomValidity('')
+      return
+    }
+    setBody(value)
     requestAnimationFrame(() => {
       el.focus()
-      const selection = start + newline.length + format.prefix.length
-      el.setSelectionRange(selection, selection + content.length)
+      el.setSelectionRange(selection, selection + length)
     })
   }
   async function submit() {
@@ -281,13 +302,33 @@ export function NoteEditor({
               key={format.label}
               title={format.label + ' einfügen'}
               aria-label={format.label + ' einfügen'}
+              disabled={preview}
               onClick={() => addFormat(format)}
             >
               <format.Icon size={16} />
             </button>
           ))}
+          <button
+            type="button"
+            className="nb-insert-table"
+            title="Tabelle einfügen"
+            aria-label="Tabelle einfügen"
+            disabled={preview}
+            onClick={addTable}
+          >
+            <Table2 size={16} /> Tabelle
+          </button>
+          <button
+            type="button"
+            className="nb-preview-toggle"
+            aria-pressed={preview}
+            onClick={() => setPreview(!preview)}
+          >
+            <Eye size={16} /> Vorschau
+          </button>
         </div>
         <textarea
+          hidden={preview}
           ref={textarea}
           id="nb-note-text"
           value={body}
@@ -295,6 +336,11 @@ export function NoteEditor({
           maxLength={100000}
           onChange={(e) => setBody(e.target.value)}
         />
+        {preview && (
+          <div className="nb-preview" role="region" aria-label="Markdown-Vorschau">
+            {body.trim() ? <Markdown text={body} /> : 'Noch kein Notiztext.'}
+          </div>
+        )}
       </div>
       <label className="field">
         Thema

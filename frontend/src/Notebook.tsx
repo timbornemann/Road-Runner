@@ -26,7 +26,8 @@ import {
   patchNote,
   TopicEditor,
 } from './NotebookEditors'
-import { NotebookText, toggleTask } from './NotebookText'
+import Markdown from './Markdown'
+import notePreview from './notePreview'
 import {
   positionOrder,
   topicPath,
@@ -155,14 +156,6 @@ function EditActions({ noun, edit, remove }: { noun: string; edit: () => void; r
   )
 }
 
-function notePreview(body: string) {
-  return body
-    .replace(/^[ \t]*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/gm, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 150)
-}
-
 export default function Notebook({ data, target, onOpen, reload, notify }: Props) {
   const book = data.notebook
   const topics = [...book.topics].sort(positionOrder)
@@ -211,10 +204,9 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
     setEditor(null)
     open(selected)
   }
-  async function checkTask(index: number) {
+  async function checkTask(body: string) {
     if (!note || checkLock.current) return
     checkLock.current = true
-    const body = toggleTask(note.body, index)
     setPendingCheck({ noteId: note.id, body })
     try {
       await patchNote(data.trip.id, note, { body })
@@ -441,9 +433,10 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
               </div>
               <div className="nb-note-body">
                 {note.body ? (
-                  <NotebookText
-                    body={pendingCheck?.noteId === note.id ? pendingCheck.body : note.body}
-                    toggle={(index) => void checkTask(index)}
+                  <Markdown
+                    className="nb-prose"
+                    text={pendingCheck?.noteId === note.id ? pendingCheck.body : note.body}
+                    onTaskChange={checkTask}
                     busy={pendingCheck !== null}
                   />
                 ) : (
@@ -524,7 +517,7 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
                     <EntryButton
                       key={n.id}
                       title={n.title}
-                      detail={notePreview(n.body)}
+                      detail={notePreview(n)}
                       icon={<FileText size={17} />}
                       open={() => open({ kind: 'note', id: n.id })}
                     />

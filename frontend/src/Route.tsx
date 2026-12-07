@@ -33,6 +33,7 @@ import {
 } from './shared'
 import { TagChips, useTagView } from './Tags'
 import StageManager from './StageManager'
+import Markdown from './Markdown'
 import RouteStageCard from './RouteStageCard'
 import { NotebookBacklinks, useNotebookNavigation } from './NotebookNavigation'
 import { getCoordinates, type Coordinates } from './TripMap'
@@ -314,7 +315,7 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
       {(selected.address || getCoordinates(selected)) && (
         <p><MapPin size={16} /><span>{selected.address || getCoordinates(selected)?.join(', ')}</span></p>
       )}
-      {selected.notes && <div className="rr-detail-notes">{selected.notes}</div>}
+      {selected.notes && <Markdown text={selected.notes} className="rr-detail-notes" />}
       {selectedPlace?.links.map((link, index) => (
         <a key={index} href={link.url} className="rr-text-action" target="_blank" rel="noreferrer">
           <ExternalLink size={14} /> {link.label || link.url}

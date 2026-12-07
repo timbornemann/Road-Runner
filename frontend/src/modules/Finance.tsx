@@ -106,7 +106,7 @@ function ExpenseForm({ item, pay, onClose }: Editor & { onClose: () => void }) {
           <TagEditor value={tags} onChange={setTags} suggestions={tripTags(data)} />
         </div>
         <Field full label="Notizen">
-          <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea rows={2} placeholder="Markdown möglich" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
       </div>
       {!!item?.items?.length && (
@@ -207,6 +207,7 @@ export default function Finance({
               target={{kind: 'expense', id: e.id}}
               icon={categoryIcons[e.category] ?? (e.source_type === 'mobility' ? Fuel : CircleDollarSign)}
               title={e.title}
+              notes={e.notes}
               sub={`${todayLabel(e.date)} · ${categories[e.category] ?? e.category}`}
               amount={moneyLabel(e.base_amount, base)}
               detail={e.currency !== base ? moneyLabel(e.amount, e.currency) : undefined}

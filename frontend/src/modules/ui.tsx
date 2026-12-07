@@ -1,4 +1,5 @@
 import { NotebookBacklinks } from '../NotebookNavigation'
+import Markdown from '../Markdown'
 import type { NotebookTarget } from '../NotebookTypes'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
@@ -102,6 +103,7 @@ export function Row({
   icon: Icon,
   title,
   sub,
+  notes,
   amount,
   detail,
   actions,
@@ -111,6 +113,7 @@ export function Row({
   target?: NotebookTarget
   title: string
   sub?: string
+  notes?: string
   amount?: string
   detail?: string
   actions?: ReactNode
@@ -127,6 +130,7 @@ export function Row({
         <strong>{title}</strong>
         {sub && <small>{sub}</small>}
         {children}
+        {notes?.trim() && <Markdown text={notes} className="rr-m-record-notes" />}
         {target && <NotebookBacklinks target={target} />}
       </div>
       {(amount || detail) && (
