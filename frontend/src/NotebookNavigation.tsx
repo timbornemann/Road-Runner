@@ -100,7 +100,7 @@ export function NotebookBacklinks({ target }: { target: NotebookTarget }) {
   useEffect(() => {
     if (!active) return
     const row = anchor.current?.closest<HTMLElement>(
-      '.rr-m-row, .rr-m-shopping-row, .journal-note, .rr-stage-admin-row',
+      '.rr-m-row, .rr-m-shopping-row, .purchase-row, .journal-note, .rr-stage-admin-row',
     )
     if (!row) return
     row.classList.add('notebook-focused')

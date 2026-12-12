@@ -8,8 +8,14 @@ type TagGroup<T> = { key: string; label: string; items: T[] }
 const all = 'all'
 const untagged = 'untagged'
 
-function tagKey(label: string) {
+export function tagKey(label: string) {
   return label.trim().normalize('NFC').toLocaleLowerCase('de').replaceAll('ß', 'ss').replaceAll('ς', 'σ')
+}
+
+const optionKey = (label: string) => 'tag:' + tagKey(label)
+
+export function tagGroupKeys(tags: string[]) {
+  return tags?.length ? tags.map(optionKey) : [untagged]
 }
 
 function uniqueTags(labels: string[]) {
@@ -113,25 +119,24 @@ export function TagEditor({
   )
 }
 
-export function useTagView<T extends Tagged>(items: T[]) {
+export function useTagView<T extends Tagged>(items: T[], tagSource: Tagged[] = items) {
   const [selection, setSelection] = useState(all)
   const [grouped, setGrouped] = useState(false)
-  const labels = sortedTags(items)
-  const optionKey = (label: string) => 'tag:' + tagKey(label)
-  const filter =
-    selection === untagged || labels.some((label) => optionKey(label) === selection) ? selection : all
-  const filtered = items.filter((item) => {
+  const labels = sortedTags(tagSource)
+  const selectedTag = labels.find(label => optionKey(label) === selection)
+  const filter = selection === untagged || selectedTag ? selection : all
+  function matchesTag(item: Tagged) {
     if (filter === all) return true
     if (filter === untagged) return !item.tags?.length
     return item.tags.some((label) => optionKey(label) === filter)
-  })
+  }
+  const filtered = items.filter(matchesTag)
 
   let groups: TagGroup<T>[]
   if (grouped) {
     const buckets = new Map<string, T[]>()
     for (const item of filtered) {
-      const keys = item.tags?.length ? item.tags.map(optionKey) : [untagged]
-      for (const key of keys) {
+      for (const key of tagGroupKeys(item.tags)) {
         if (filter !== all && filter !== key) continue
         const bucket = buckets.get(key)
         if (bucket) bucket.push(item)
@@ -175,5 +180,8 @@ export function useTagView<T extends Tagged>(items: T[]) {
       </button>
     </div>
   )
-  return { filtered, groups, grouped, active: filter !== all, hasTags: labels.length > 0, controls }
+  return {
+    filtered, groups, grouped, active: filter !== all, hasTags: labels.length > 0, controls,
+    matchesTag, selectedTag, resetTag: () => setSelection(all),
+  }
 }

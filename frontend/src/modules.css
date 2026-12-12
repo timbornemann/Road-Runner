@@ -172,14 +172,14 @@
   container: records / inline-size;
 }
 @container records (min-width: 62rem) {
-  :is(.module-purchases, .module-pantry) .rr-m-list-group {
+  .module-pantry .rr-m-list-group {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(29rem, 1fr));
   }
   .rr-m-list-group .rr-m-group-name {
     grid-column: 1 / -1;
   }
-  :is(.module-purchases, .module-pantry) .rr-m-list-group > :is(.rr-m-row, .rr-m-shopping-row) {
+  .module-pantry .rr-m-list-group > :is(.rr-m-row, .rr-m-shopping-row) {
     min-width: 0;
     border: 0;
     box-shadow: inset -1px -1px var(--mod-line);

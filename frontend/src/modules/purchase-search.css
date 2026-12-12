@@ -1,0 +1,84 @@
+.purchase-search {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-left: 12px;
+  background: white;
+  color: var(--mod-muted);
+  border: 1px solid #cdd7cd;
+  border-radius: 9px;
+}
+.purchase-search:focus-within {
+  border-color: var(--mod-deep);
+  box-shadow: 0 0 0 3px #295a401f;
+}
+.purchase-search input {
+  min-width: 0;
+  flex: 1;
+  height: 42px;
+  border: 0;
+  background: transparent;
+  color: var(--mod-ink);
+  font: inherit;
+  font-size: max(1rem, 16px);
+  padding: 0 4px 0 0;
+}
+.purchase-search input:focus-visible {
+  outline: none;
+}
+.purchase-search input::placeholder {
+  color: #64736a;
+}
+.purchase-search button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -1px -1px -1px 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--mod-deep);
+  background: transparent;
+}
+.purchase-suggestions {
+  position: absolute;
+  z-index: 8;
+  inset: calc(100% + 5px) -1px auto;
+  list-style: none;
+  padding: 4px;
+  margin: 0;
+  max-height: min(18rem, 40dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 10px;
+  border: 1px solid var(--mod-line);
+  background: white;
+  box-shadow: 0 8px 24px #163b3224;
+  color: var(--mod-ink);
+}
+.purchase-suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px;
+  cursor: pointer;
+  border-radius: 6px;
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+.purchase-suggestions li svg,
+.purchase-suggestions li small {
+  color: var(--mod-deep);
+}
+.purchase-suggestions li span {
+  flex: 1;
+  min-width: 0;
+}
+.purchase-suggestions li[aria-selected="true"],
+.purchase-suggestions li:hover,
+.purchase-search button:hover {
+  background: var(--mod-soft);
+}
