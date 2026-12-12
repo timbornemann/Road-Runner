@@ -1,3 +1,4 @@
+import { useQuickActions, type QuickAction } from './QuickActions'
 import { NotebookBacklinks, useNotebookNavigation } from './NotebookNavigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -50,8 +51,17 @@ function JournalNote({
   remove: () => void
   open: (stop: Stop) => void
 }) {
+  const quick = useQuickActions()
+  const title = entry.title || 'Tagebucheintrag'
+  const actions: QuickAction[] = [
+    { label: 'Eintrag bearbeiten', icon: Pencil, onClick: edit },
+    { label: 'Eintrag löschen', icon: Trash2, danger: true, onClick: remove },
+  ]
   return (
-    <article className="journal-note" aria-label={entry.title || 'Tagebucheintrag'}>
+    <article className="journal-note" aria-label={title} onContextMenu={event => {
+      if (!(event.target as Element).closest('video')) quick.open(event, actions, title)
+    }}>
+      {quick.menu}
       <header>
         {entry.title && <h3>{entry.title}</h3>}
         <div className="journal-note-actions">
@@ -63,9 +73,7 @@ function JournalNote({
           >
             <Pencil size={15} />
           </button>
-          <button className="btn-icon" aria-label="Eintrag löschen" title="Eintrag löschen" onClick={remove}>
-            <Trash2 size={15} />
-          </button>
+          {quick.button(actions, title)}
         </div>
       </header>
       <div className="journal-note-body">
@@ -441,9 +449,8 @@ export default function Journal({
       {deleteEntry && (
         <Modal
           title="Eintrag löschen?"
-          onClose={() => {
-            if (!deleting) setDeleteEntry(null)
-          }}
+          busy={deleting}
+          onClose={() => setDeleteEntry(null)}
         >
           <p>
             Der Eintrag vom {dateLabel(deleteEntry.date)} wird mit allen zugehörigen Fotos und Videos

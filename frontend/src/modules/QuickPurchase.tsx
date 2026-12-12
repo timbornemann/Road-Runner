@@ -1,7 +1,8 @@
 import { useId, useRef, useState, type FormEvent, type Ref } from 'react'
 import { ListPlus, Plus, SlidersHorizontal } from 'lucide-react'
 import { tripTags } from '../Tags'
-import { useTrip } from './context'
+import { useTrip, type Purchase } from './context'
+import { ProductLinkEditor } from './ProductLinks'
 import { PurchaseForm } from './PurchaseForm'
 import { Field } from './ui'
 
@@ -17,6 +18,7 @@ export default function QuickPurchase({ titleInput, selectedTag, onAdded }: Prop
   const [count, setCount] = useState('1')
   const [price, setPrice] = useState('')
   const [tagText, setTagText] = useState<string>()
+  const [links, setLinks] = useState<NonNullable<Purchase['links']>>([])
   const [details, setDetails] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -31,6 +33,7 @@ export default function QuickPurchase({ titleInput, selectedTag, onAdded }: Prop
     setCount('1')
     setPrice('')
     setTagText(undefined)
+    setLinks([])
     setError('')
     onAdded(savedTags, done)
   }
@@ -44,7 +47,7 @@ export default function QuickPurchase({ titleInput, selectedTag, onAdded }: Prop
     try {
       await save('purchases', 'POST', {
         title: title.trim(), quantity: Number(count), unit: 'Stk.', estimated_cost: Number(price),
-        currency, exchange_rate: 1, tags, paid: false, done: false,
+        currency, exchange_rate: 1, tags, links, paid: false, done: false,
       }, 'Anschaffung hinzugefügt.')
       added(tags, false)
     } catch (reason) {
@@ -79,6 +82,7 @@ export default function QuickPurchase({ titleInput, selectedTag, onAdded }: Prop
               {tripTags(data).map(tag => <option value={tag} key={tag} />)}
             </datalist>
           </Field>
+          <ProductLinkEditor value={links} onChange={setLinks} />
           {error && <p className="rr-m-error wide" role="alert">{error}</p>}
           <button type="submit" className="rr-m-button primary wide">
             <Plus size={18} /> Hinzufügen
@@ -89,7 +93,7 @@ export default function QuickPurchase({ titleInput, selectedTag, onAdded }: Prop
         </fieldset>
       </form>
       {details && (
-        <PurchaseForm draft={{ title, count, price, tags }} onAdded={added} onClose={() => setDetails(false)} />
+        <PurchaseForm draft={{ title, count, price, tags, links }} onAdded={added} onClose={() => setDetails(false)} />
       )}
     </aside>
   )

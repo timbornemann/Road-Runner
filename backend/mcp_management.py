@@ -75,6 +75,10 @@ def register_management_tools(server, read_only=False):
         """Plane eine Anschaffung mit title oder ändere einzelne Felder per record_id.
 
         estimated_cost ist der Gesamtpreis. paid bestätigt die Zahlung, done den Kauf.
+        links ist eine geordnete Liste von Produktlinks und Alternativen mit url (HTTP/HTTPS)
+        und optionalem label. Beim Ändern ersetzt links die gesamte Liste. Lies die bisherigen
+        Links vor dem Ergänzen über read_trip_section mit section="purchases". Ohne links
+        bleiben sie erhalten, eine leere Liste entfernt alle.
         Der Finanzposten wird automatisch aktualisiert. Bei Fremdwährung gilt
         1 Originalwährung = exchange_rate Einheiten der Basiswährung.
         """

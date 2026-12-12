@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BedDouble, BookOpen, Camera, Check, Heart, ListPlus, MapPin, Search } from 'lucide-react'
 import { api, dateLabel, Modal, type Stop, type TripData } from './shared'
-import { TripMap } from './Route'
+import { TripMap } from './TripMap'
 import Markdown from './Markdown'
 
 const placeKinds = {

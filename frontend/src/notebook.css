@@ -496,6 +496,7 @@
   overflow-y: auto;
   padding: 0.35rem 0.15rem;
 }
+.nb-area-picker small { display: block; color: var(--muted); }
 .nb-area-picker label {
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;

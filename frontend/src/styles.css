@@ -25,6 +25,7 @@
 body {
   margin: 0;
 }
+html:has(dialog[open]),
 body:has(dialog[open]) {
   overflow: hidden;
 }
@@ -927,28 +928,74 @@ svg {
 .mobile-menu::backdrop {
   background: #15271d77;
 }
-.modal {
-  width: min(100%, 550px);
-  max-height: min(90dvh, 100%);
+.modal-panel {
+  --dialog-padding: 22px;
+  width: min(100%, 580px);
+  max-height: min(92dvh, 100%);
+  padding: 0 var(--dialog-padding) var(--dialog-padding);
   overflow: auto;
+  overflow-wrap: anywhere;
   overscroll-behavior: contain;
-  background: #fff;
-  padding: 23px;
-  border-radius: 15px;
+  scroll-padding-block: 84px;
+  background: var(--paper);
+  border-radius: 17px;
   box-shadow: 0 22px 80px #122b1940;
-  outline: 0;
+}
+.modal-wide { width: min(100%, 720px); }
+.modal-header,
+.modal-panel .actions {
+  display: flex;
+  position: sticky;
+  align-items: center;
+  z-index: 10;
+  margin-inline: calc(-1 * var(--dialog-padding));
+  padding: 12px var(--dialog-padding);
+  background: var(--paper);
 }
 .modal-header {
-  display: flex;
-  align-items: center;
+  top: 0;
   justify-content: space-between;
   gap: 14px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.modal-header .btn-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--canvas);
 }
 .modal-header h2 {
-  font-size: 23px;
-  letter-spacing: -0.75px;
+  margin: 0;
+  font-size: 1.3rem;
+  letter-spacing: -0.035em;
   font-weight: 700;
+}
+.modal-panel .actions {
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  margin-block: 18px 0;
+}
+.modal-panel:has(.actions) { padding-bottom: 0; }
+.modal-panel form:has(> .actions) { display: grid; grid-template-columns: minmax(0, 1fr); }
+.modal-panel form:is(.rr-stop-form,.pl-editor,.nb-form,.journal-form) > .actions {
+  margin-top: 4px;
+}
+.modal-panel :is(.field, .rr-m-field) { min-width: 0; }
+.modal-panel :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.modal-panel :is(input, select, textarea):user-invalid {
+  border-color: #b64333;
+}
+.modal-panel [role="alert"] {
+  overflow-wrap: anywhere;
+  color: #962e23;
+  background: #fff3ef;
+  border-radius: 8px;
+  padding: 10px 12px;
 }
 .form-grid {
   display: grid;
@@ -1410,23 +1457,34 @@ svg {
     overflow-wrap: anywhere;
   }
   .modal-backdrop {
-    padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+    padding: max(6px, env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   }
-  .modal-backdrop .modal {
+  .modal-backdrop[open] { align-items: flex-end; }
+  .modal-panel {
     --dialog-padding: 14px;
+    width: min(100%, 720px);
     max-height: 100%;
-    padding: 0 var(--dialog-padding) var(--dialog-padding);
-    scroll-padding-top: 60px;
+    scroll-padding-block: 64px 78px;
+    border-radius: 15px 15px 0 0;
+    padding-bottom: max(var(--dialog-padding), env(safe-area-inset-bottom));
   }
   .modal-header {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    background: white;
-    min-height: 54px;
-    padding-block: 4px;
-    margin-bottom: 12px;
-    border-bottom: 1px solid var(--line);
+    padding-block: 5px;
+    margin-bottom: 14px;
+  }
+  .modal-header .btn-icon {
+    width: 44px;
+    height: 44px;
+  }
+  .modal-panel .actions {
+    margin-top: 14px;
+    padding-block: 9px max(9px, env(safe-area-inset-bottom));
+  }
+  .modal-panel .actions .btn {
+    min-height: 44px;
+    flex: 1 1 auto;
+    white-space: normal;
+    min-width: 0;
   }
   .modal-header h2 {
     font-size: 1.2rem;
@@ -1536,9 +1594,6 @@ svg {
   }
   .budget-track {
     margin: 12px 0;
-  }
-  .modal {
-    padding: 17px;
   }
   .form-grid {
     gap: 12px 9px;

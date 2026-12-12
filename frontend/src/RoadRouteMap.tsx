@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react'
-import { CarFront, Crosshair, Expand, Layers3, MapPinPlus, Minimize, Route as RouteIcon, SlidersHorizontal, X } from 'lucide-react'
+import { CarFront, Crosshair, Expand, Layers3, MapPinPlus, Minimize, Route as RouteIcon, SlidersHorizontal, Star, X } from 'lucide-react'
 import { api, type RouteStage, type Stop } from './shared'
 import { TripMap, type Coordinates } from './TripMap'
 import './route-map.css'
@@ -11,6 +11,8 @@ export interface RoadLeg {
   distance_m: number | null
   duration_s: number | null
   geometry: Coordinates[]
+  message?: string
+  unreachable?: 'from' | 'to'
 }
 interface RoadResult {
   legs: RoadLeg[]
@@ -28,6 +30,11 @@ interface Props {
   tripId: number
   stages: RouteStage[]
   route: Stop[]
+  unplanned: Stop[]
+  onPlan: (placeId: number, stage?: RouteStage) => void
+  onCorrect: (stop: Stop) => void
+  onStopContext: (event: MouseEvent, stop: Stop, stage?: RouteStage) => void
+  onMapContext: (event: MouseEvent, coords: Coordinates, stage?: RouteStage) => void
   visibleIds: ReadonlySet<number>
   onPick: (coords: Coordinates, stage?: RouteStage) => void
   onSelect: (stop: Stop) => void
@@ -55,9 +62,10 @@ const gapLabels = {
 }
 
 export default function RoadRouteMap({
-  tripId, stages, route, visibleIds, onPick, onSelect, selected, detail, onDismiss,
-  fullscreen, onToggleFullscreen, fullscreenButtonRef, focusRequest, mobileMap,
+  tripId, stages, route, unplanned, onPlan, onCorrect, visibleIds, onPick, onSelect, selected, detail, onDismiss,
+  fullscreen, onToggleFullscreen, fullscreenButtonRef, focusRequest, mobileMap, onStopContext, onMapContext,
 }: Props) {
+  const [showPlaces, setShowPlaces] = useState(false)
   const [roads, setRoads] = useState(false)
   const [stageId, setStageId] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -72,12 +80,23 @@ export default function RoadRouteMap({
     }
   }, [mobileMap, selected])
   const requestedStage = stages.find((s) => String(s.id) === stageId)
-  const outsideStage = !!(requestedStage && selected && selected.stage_id !== requestedStage.id)
+  // The connecting leg belongs to the stage it arrives in. The active route
+  // already excludes inactive variants and skips empty stages.
+  const first = requestedStage && roads ? route.findIndex((s) => s.stage_id === requestedStage.id) : -1
+  const previous = first > 0 ? route[first - 1] : undefined
+  const outsideStage = !!(requestedStage && selected && selected.stage_id !== requestedStage.id && selected.id !== previous?.id)
   const stage = outsideStage ? undefined : requestedStage
+  const arrivalFrom = stage && previous
   useEffect(() => {
     if (outsideStage) setStageId('')
   }, [outsideStage])
-  const stops = useMemo(() => (stage ? route.filter((s) => s.stage_id === stage.id) : route), [stage, route])
+  const stops = useMemo(() => {
+    if (!stage) return route
+    const members = route.filter((s) => s.stage_id === stage.id)
+    return arrivalFrom ? [arrivalFrom, ...members] : members
+  }, [stage, route, arrivalFrom])
+  // Optional stars are selectable, but never participate in route numbering or road calculations.
+  const markers = useMemo(() => showPlaces ? [...stops, ...unplanned] : stops, [showPlaces, stops, unplanned])
   const numbers = useMemo(() => new Map(route.map((s, i) => [s.id, i + 1])), [route])
   const byId = new Map(stops.map((s) => [s.id, s]))
   const coordinateKey = JSON.stringify(stops.map((s) => [s.id, s.lat, s.lon]))
@@ -117,14 +136,20 @@ export default function RoadRouteMap({
   }, [roads, tripId, idsKey, requestKey, attempt])
   const current = roads && state?.key === requestKey ? state : null
   const result = current?.result
-  const retry =
-    current && !current.busy && (current.error || result?.legs.some((l) => l.status === 'unavailable'))
+  const failed = result?.legs.find((l) => l.status === 'unavailable')
+  const missing = result?.legs.some((l) => l.status === 'missing_coordinates')
+  const correction = failed?.unreachable
+    ? byId.get(failed.unreachable === 'from' ? failed.from_id : failed.to_id)
+    : missing && !failed ? stops.find(s => s.lat == null || s.lon == null) : undefined
+  const retry = current && !current.busy && (current.error || failed)
   const hasDistances = result?.legs.some((l) => l.status === 'ok')
   const pins = useMemo(() => {
     if (roads) return undefined
-    if (!selected || visibleIds.has(selected.id)) return visibleIds
-    return new Set([...visibleIds, selected.id])
-  }, [roads, selected, visibleIds])
+    const ids = new Set(visibleIds)
+    if (selected) ids.add(selected.id)
+    if (showPlaces) unplanned.forEach(s => ids.add(s.id))
+    return ids
+  }, [roads, selected, visibleIds, showPlaces, unplanned])
   function fit() {
     onDismiss()
     setPlacing(false)
@@ -134,6 +159,10 @@ export default function RoadRouteMap({
   function showRoads(enabled: boolean) {
     setRoads(enabled)
     setOptions(false)
+  }
+  function chooseStage(id: string) {
+    setStageId(id)
+    fit()
   }
   const fullscreenLabel = fullscreen ? 'Vollbild beenden' : 'Karte im Vollbild öffnen'
   return (
@@ -148,6 +177,18 @@ export default function RoadRouteMap({
             aria-pressed={fullscreen} aria-label={fullscreenLabel} title={fullscreenLabel}>
             {fullscreen ? <Minimize size={17} /> : <Expand size={17} />}
           </button>
+          {unplanned.length > 0 && (
+            <button type="button" className="rr-map-command rr-show-places" aria-pressed={showPlaces}
+              aria-label="Ungeplante Orte anzeigen" title="Ungeplante Orte anzeigen" onClick={() => {
+                onDismiss()
+                setOptions(false)
+                setPlacing(false)
+                setShowPlaces(!showPlaces)
+              }}>
+              <Star size={17} fill={showPlaces ? 'currentColor' : 'none'} />
+              <span>Offene Orte · {unplanned.length}</span>
+            </button>
+          )}
           {mobileMap && (
             <>
               <button type="button" className="rr-map-command" aria-pressed={placing}
@@ -173,12 +214,8 @@ export default function RoadRouteMap({
           {stages.length > 0 && (
             <label className="rr-route-scope" title={stage?.name ?? 'Gesamte Route'}>
               <Layers3 size={16} />
-              <select aria-label="Kartenausschnitt nach Etappe" value={stage?.id ?? ''} onChange={(e) => {
-                onDismiss()
-                setStageId(e.target.value)
-                setOptions(false)
-                setFitRequest((previous) => previous + 1)
-              }}>
+              <select aria-label="Kartenausschnitt nach Etappe" value={stage?.id ?? ''}
+                onChange={(e) => chooseStage(e.target.value)}>
                 <option value="">Gesamte Route</option>
                 {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
@@ -202,12 +239,19 @@ export default function RoadRouteMap({
       )}
       <div className="rr-route-map">
         <TripMap
-          stops={stops}
+          stops={markers}
           visibleIds={pins}
           numbers={numbers}
           roadLegs={roads ? result?.legs : undefined}
           connectStops={!roads}
-          onSelect={onSelect}
+          onStopContext={(event, stop) => onStopContext(event, stop, stage)}
+          onMapContext={(event, coords) => onMapContext(event, coords, stage)}
+          onSelect={stop => {
+            if (stop.saved) {
+              setPlacing(false)
+              onPlan(stop.place_id, stage)
+            } else onSelect(stop)
+          }}
           onPick={!mobileMap || placing ? (coords) => {
             setPlacing(false)
             onPick(coords, stage)
@@ -220,11 +264,33 @@ export default function RoadRouteMap({
       </div>
       {roads && !selected && (
         <div className="rr-road-result" aria-label="Berechnete Fahrstrecke">
-          {stops.length < 2 && <p>Für einen Straßenverlauf braucht es zwei Besuche.</p>}
+          {stops.length < 2 && (
+            <>
+              <p>{!stage ? 'Für einen Straßenverlauf braucht es zwei Besuche.'
+                : !stops.length ? 'Diese Etappe enthält keinen aktiven Stopp.'
+                : route.length > 1 ? 'Hier beginnt die Reise. Die Weiterfahrt zählt zum nächsten Abschnitt.'
+                : 'Füge einen weiteren Stopp hinzu, um die Fahrstrecke zu berechnen.'}</p>
+              {stage && route.length > 1 && (
+                <button type="button" className="rr-text-action" onClick={() => chooseStage('')}>
+                  Gesamte Route anzeigen
+                </button>
+              )}
+            </>
+          )}
           {stops.length >= 2 && (!current || current.busy) && (
             <p role="status">Straßenverlauf wird berechnet …</p>
           )}
           {current?.error && <p role="alert">{current.error}</p>}
+          {!current?.busy && !current?.error && (failed || missing) && (
+            <>
+              <p role="status">{failed ? failed.message ?? gapLabels.unavailable : 'Ergänze die fehlenden Koordinaten bei den betroffenen Orten.'}</p>
+              {correction && (
+                <button className="rr-text-action" onClick={() => onCorrect(correction)}>
+                  <MapPinPlus size={16} /> Position von „{correction.title}“ {failed ? 'prüfen' : 'ergänzen'}
+                </button>
+              )}
+            </>
+          )}
           {result && (
             <>
               <div className="rr-road-total">
@@ -235,6 +301,7 @@ export default function RoadRouteMap({
                     : 'Keine berechnete Strecke'}
                 </strong>
               </div>
+              {arrivalFrom && <p style={{ overflowWrap: 'anywhere' }}>Inklusive Anfahrt ab {arrivalFrom.title}</p>}
               <details key={requestKey} className="rr-road-legs">
                 <summary>Fahrabschnitte ({result.legs.length})</summary>
                 <ol>
@@ -246,7 +313,7 @@ export default function RoadRouteMap({
                       <strong>
                         {leg.status === 'ok'
                           ? tripFigures(leg.distance_m ?? 0, leg.duration_s ?? 0)
-                          : gapLabels[leg.status]}
+                          : leg.message ?? gapLabels[leg.status]}
                       </strong>
                     </li>
                   ))}

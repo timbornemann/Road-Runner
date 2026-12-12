@@ -21,7 +21,8 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
-import { TripMap } from './Route'
+import { TripMap } from './TripMap'
+import './route.css'
 import Markdown from './Markdown'
 import { activeRoute, localDate, money, navUrl, type Stop, type TripData } from './shared'
 import { tripDates, tripStatus } from './Trips'

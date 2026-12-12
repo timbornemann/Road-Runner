@@ -1,0 +1,87 @@
+.rr-field-pair,
+.rr-amount-pair,
+.rr-payment-status > div,
+.rr-m-checks.rr-ride-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+.rr-amount-pair {
+  grid-template-columns: minmax(0, 1fr) clamp(7rem, 30%, 9rem);
+}
+.rr-ride-day {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+}
+.rr-field-pair .field,
+.rr-amount-pair .field {
+  min-width: 0;
+}
+.rr-payment-status {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+  font-size: 0.87rem;
+  font-weight: 550;
+}
+.rr-payment-status legend {
+  padding: 0 0 6px;
+}
+.rr-payment-status label,
+.rr-m-checks.rr-ride-checks label {
+  min-height: 44px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--mod-line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.rr-payment-status input {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--green);
+}
+.rr-payment-status label:has(:checked),
+.rr-ride-checks label:has(:checked) {
+  color: var(--green);
+  background: #edf3ea;
+  border-color: #93af96;
+}
+.rr-extra-fields {
+  min-width: 0;
+  border-top: 1px solid var(--mod-line);
+}
+.rr-extra-fields > summary {
+  min-height: 44px;
+  padding-block: 12px;
+  color: var(--green);
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.rr-extra-fields > :not(summary) + * {
+  margin-top: 12px;
+}
+.rr-field-note {
+  margin: 0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #edf3ea;
+  color: var(--green);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.pantry-checkout-items .rr-m-field small {
+  grid-column: 1 / -1;
+  margin-top: -10px;
+}
+@media (max-width: 380px) {
+  .rr-field-pair.rr-trip-period,
+  .rr-field-pair.rr-ride-day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

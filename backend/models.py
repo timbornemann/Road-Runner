@@ -5,7 +5,7 @@ import unicodedata
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, AnyHttpUrl, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=250)]
@@ -42,6 +42,7 @@ def validation_message(errors):
         "category": "Kategorie", "status": "Zahlungsstatus", "request_id": "Buchungsnummer",
         "items": "Einkaufspositionen", "region": "Region", "description": "Beschreibung",
         "address": "Adresse", "origin": "Start", "destination": "Ziel", "tags": "Tags",
+        "links": "Links", "url": "Webadresse", "label": "Linkbezeichnung",
     }
     messages = []
     for error in errors:
@@ -123,9 +124,26 @@ class Costed(TaggedForm):
     done: bool = False
 
 
+class ProductLink(Form):
+    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4096)]
+    label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=250)] = ""
+
+    @field_validator("url")
+    @classmethod
+    def product_url(cls, value):
+        if not value.lower().startswith(("https://", "http://")) or any(c.isspace() or ord(c) < 32 for c in value):
+            raise ValueError("Bitte einen vollständigen Produktlink mit https:// oder http:// eingeben.")
+        parsed = AnyHttpUrl(value)
+        if parsed.username or parsed.password:
+            raise ValueError("Bitte einen Produktlink ohne Anmeldedaten eingeben.")
+        # Preserve query parameters and fragments exactly as supplied by the shop.
+        return value
+
+
 class Purchase(Costed):
     quantity: PositiveQuantity = Decimal(1)
     unit: Short = "Stk."
+    links: list[ProductLink] = Field(default_factory=list)
 
 
 class Mobility(Costed):

@@ -10,6 +10,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from . import store
 from .mcp_management import register_management_tools
+from .mcp_tools import register_planning_tools
 
 
 class ManagementTools(unittest.IsolatedAsyncioTestCase):
@@ -25,6 +26,25 @@ class ManagementTools(unittest.IsolatedAsyncioTestCase):
     async def call(self, tool, **args):
         reply = await self.mcp.call_tool(tool, {"trip_id": self.tid, **args})
         return reply.structured_content
+
+    async def test_purchase_product_links_round_trip(self):
+        register_planning_tools(self.mcp, read_only=True)
+        links = [
+            {"label": "Standard", "url": "https://shop.example/stove"},
+            {"label": "Kleiner", "url": "https://shop.example/stove-mini"},
+        ]
+        item = await self.call("save_purchase", fields={"title": "Kocher", "links": links, "estimated_cost": 40})
+        await self.call("save_purchase", record_id=item["id"], fields={"done": True})
+        page = await self.call("read_trip_section", section="purchases")
+        self.assertEqual(page["items"][0]["links"], links)
+        changed = await self.call("save_purchase", record_id=item["id"], fields={"links": links[::-1]})
+        self.assertEqual(changed["links"], links[::-1])
+        with self.assertRaises(ToolError):
+            await self.call("save_purchase", record_id=item["id"], fields={"links": [{"url": "file:///etc/hosts"}]})
+        cleared = await self.call("save_purchase", record_id=item["id"], fields={"links": []})
+        self.assertEqual(cleared["links"], [])
+        costs = await self.call("read_trip_section", section="expenses")
+        self.assertEqual([e["id"] for e in costs["items"]], [item["expense_id"]])
 
     async def test_checkout_retry_consume_and_currency_link(self):
         line = await self.call("save_shopping_item", fields={"name": "Brot", "quantity": 3})

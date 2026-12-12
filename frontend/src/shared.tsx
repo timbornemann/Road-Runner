@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import type { JournalEntry } from './journal-types'
@@ -68,6 +68,7 @@ export interface Expense extends Item {
 }
 export interface Purchase extends Item {
   title: string
+  links?: { label: string; url: string }[]
   quantity: number
   unit: string
   estimated_cost: number
@@ -198,39 +199,93 @@ export function Modal({
   title,
   onClose,
   children,
+  busy = false,
+  className = 'modal',
+  wide = false,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
+  busy?: boolean
+  className?: string
+  wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const pressedBackdrop = useRef(false)
   const titleId = useId()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current
     if (!dialog) return
+    const opener = document.activeElement
+    const workspace = opener?.closest('.module-workspace')
     dialog.showModal()
     if (window.matchMedia('(pointer: fine)').matches) {
-      dialog.querySelector<HTMLElement>('input:not([type="hidden"]):not(:disabled),select,textarea')?.focus({ preventScroll: true })
+      const fields = dialog.querySelectorAll<HTMLElement>(
+        'input:not([type="hidden"],[type="file"],[type="checkbox"]),select,textarea',
+      )
+      Array.from(fields).find(el => !el.matches(':disabled') && el.getClientRects().length)
+        ?.focus({ preventScroll: true })
     }
-    return () => dialog.close()
+    return () => {
+      dialog.close()
+      // Paying or deleting an entry can remove the original trigger.
+      queueMicrotask(() => {
+        if (document.activeElement !== document.body) return
+        const next = opener instanceof HTMLElement && opener.isConnected && opener !== document.body
+          ? opener
+          : workspace?.querySelector<HTMLElement>('.rr-m-header button')
+        next?.focus({ preventScroll: true })
+      })
+    }
   }, [])
+
+  const lastError = useRef('')
+  useLayoutEffect(() => {
+    const error = ref.current?.querySelector<HTMLElement>('[role="alert"]')
+    if (error?.textContent && lastError.current !== error.textContent) {
+      error.scrollIntoView({ block: 'nearest' })
+    }
+    lastError.current = error?.textContent ?? ''
+  })
+
   return createPortal(
     <dialog
       className="modal-backdrop"
       ref={ref}
       aria-labelledby={titleId}
-      onCancel={e => { e.preventDefault(); onClose() }}
+      aria-busy={busy}
+      onCancel={e => { e.preventDefault(); if (!busy) onClose() }}
       onPointerDown={e => { pressedBackdrop.current = e.target === e.currentTarget }}
-      onClick={(e) => {
-        if (pressedBackdrop.current && e.target === e.currentTarget) onClose()
+      onClick={e => {
+        // A stray tap beside a form must never discard the draft.
+        if (!busy && pressedBackdrop.current && e.target === e.currentTarget && !e.currentTarget.querySelector('form')) onClose()
         pressedBackdrop.current = false
       }}
+      onInvalidCapture={event => {
+        let details = (event.target as Element).closest('details')
+        while (details) {
+          details.open = true
+          details = details.parentElement?.closest('details') ?? null
+        }
+      }}
+      onKeyDown={event => {
+        if (event.key !== 'Enter' || event.defaultPrevented || event.nativeEvent.isComposing) return
+        const target = event.target as HTMLElement
+        if (target.matches('input[type="search"]')) event.preventDefault()
+        if (!busy && (event.ctrlKey || event.metaKey) && target.matches('input:not([type="search"]), textarea')) {
+          const form = target.closest('form')
+          const submit = form?.querySelector<HTMLButtonElement>('.actions button:is(.btn-primary,.primary):not([type="button"])')
+          if (form && submit && !submit.disabled) {
+            event.preventDefault()
+            form.requestSubmit(submit)
+          }
+        }
+      }}
     >
-      <div className="modal">
+      <div className={'modal-panel ' + className + (wide ? ' modal-wide' : '')}>
         <div className="modal-header">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="btn-icon" aria-label="Schließen" onClick={onClose}>
+          <button type="button" className="btn-icon" aria-label="Schließen" onClick={onClose} disabled={busy}>
             <X size={20} />
           </button>
         </div>

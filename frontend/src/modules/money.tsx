@@ -1,4 +1,6 @@
+import { useId } from 'react'
 import { Field, moneyLabel } from './ui'
+import '../form-fields.css'
 
 export type PaymentValue = { amount: string; currency: string; rate: string }
 export function paymentValue(
@@ -49,10 +51,11 @@ export function MoneyFields({
   label?: string
   optional?: boolean
 }) {
+  const currencyList = useId()
   const local = value.currency.toUpperCase()
-  const foreign = local !== base && local.length === 3
+  const foreign = local !== base && /^[A-Z]{3}$/.test(local)
   return (
-    <>
+    <div className="rr-amount-pair wide">
       <Field label={label}>
         <input
           type="number"
@@ -62,24 +65,29 @@ export function MoneyFields({
           required={!optional}
           placeholder="0,00"
           value={value.amount}
+          onFocus={event => event.target.select()}
           onChange={(e) => onChange({ ...value, amount: e.target.value })}
         />
       </Field>
       <Field label="Währung">
         <input
-          list="rr-currencies"
+          list={currencyList}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
           required
           pattern="[A-Z]{3}"
           title="Dreistelliger Währungscode, z. B. EUR"
           maxLength={3}
           value={value.currency}
+          onFocus={event => event.target.select()}
           onChange={(e) => {
             const currency = e.target.value.toUpperCase()
-            onChange({ ...value, currency, rate: currency === base ? '1' : '' })
+            if (currency !== local) onChange({ ...value, currency, rate: currency === base ? '1' : '' })
           }}
         />
-        <datalist id="rr-currencies">
-          {commonCurrencies.map((c) => (
+        <datalist id={currencyList}>
+          {[...new Set([base, ...commonCurrencies])].map((c) => (
             <option key={c} value={c} />
           ))}
         </datalist>
@@ -90,7 +98,7 @@ export function MoneyFields({
           label={`Wechselkurs · 1 ${local} = … ${base}`}
           hint={
             Number(value.amount) > 0 && Number(value.rate) > 0
-              ? `Gegenwert im Reisebudget: ${moneyLabel(Number(value.amount) * Number(value.rate), base)}`
+              ? `Im Reisebudget · ${moneyLabel(Number(value.amount) * Number(value.rate), base)}`
               : undefined
           }
         >
@@ -99,12 +107,13 @@ export function MoneyFields({
             required
             value={value.rate}
             min="0.0000000001"
+            max="1000000"
             step="any"
             inputMode="decimal"
             onChange={(e) => onChange({ ...value, rate: e.target.value })}
           />
         </Field>
       )}
-    </>
+    </div>
   )
 }

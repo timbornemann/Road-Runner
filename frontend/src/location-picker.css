@@ -1,0 +1,137 @@
+.location-picker {
+  container-type: inline-size;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f6f8f4;
+  font-size: 13px;
+  color: var(--forest);
+}
+.location-heading,
+.location-coordinates summary,
+.location-action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.location-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.location-action {
+  border: 0;
+  background: transparent;
+  min-height: 42px;
+  padding: 0;
+  font-weight: 650;
+  color: var(--green);
+  text-align: left;
+}
+.location-action:hover,
+.location-heading a {
+  text-decoration: underline;
+}
+.location-search,
+.location-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.location-search .btn {
+  min-height: 44px;
+  padding-inline: 12px;
+}
+.location-hint {
+  max-width: 100%;
+}
+.location-hint span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.location-status,
+.location-heading a {
+  font-size: 12px;
+  color: #56685d;
+}
+.location-status:not(:empty) {
+  margin-top: 8px;
+}
+.location-results {
+  max-height: min(32dvh, 230px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: 5px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.location-results button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px;
+  border: 0;
+  background: #fff;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.location-results button + button {
+  border-top: 1px solid var(--line);
+}
+.location-results button:is(:hover, :focus-visible) {
+  background: #edf3ec;
+  outline-offset: -3px;
+}
+.location-results small {
+  display: block;
+  color: #586860;
+  font-size: 12px;
+}
+.location-coordinates summary {
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 620;
+  list-style: none;
+}
+.location-coordinates summary::-webkit-details-marker {
+  display: none;
+}
+.location-coordinates summary span {
+  color: #586860;
+  font-size: 12px;
+  font-weight: 500;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.location-coordinates[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.location-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 10px;
+}
+.location-invalid {
+  display: block;
+  margin-bottom: 10px;
+  color: #983b2d;
+  font-size: 12px;
+}
+@container (max-width: 320px) {
+  .location-search .btn span {
+    display: none;
+  }
+  .location-coordinates summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0;
+    padding-block: 6px;
+  }
+  .location-coordinates summary span {
+    grid-area: 2 / 2;
+    margin-left: 0;
+  }
+}

@@ -1,0 +1,76 @@
+.quick-actions-trigger {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 9px;
+  padding: 0;
+  background: transparent;
+  color: #536959;
+}
+.quick-actions-trigger:is(:hover, [aria-expanded=true]) {
+  color: var(--green);
+  background: #e6eee5;
+}
+.quick-actions-menu {
+  position: fixed;
+  z-index: 11000;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: min(13.5rem, var(--quick-width, 75vw));
+  max-width: min(20rem, var(--quick-width, 95vw));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border-radius: 13px;
+  border: 1px solid #d6dfd5;
+  color: #203728;
+  background: #fff;
+  box-shadow: 0 4px 12px #172f1f0a, 0 12px 36px #172f1f24;
+}
+.quick-actions-title {
+  padding: 7px 11px 9px;
+  font-size: .79rem;
+  font-weight: 650;
+  line-height: 1.3;
+  color: #526457;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  border-bottom: 1px solid #e3ebe2;
+  margin-bottom: 4px;
+}
+.quick-actions-menu [role=menuitem] {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  font-size: .91rem;
+  font-weight: 550;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.quick-actions-menu [role=menuitem] svg { flex: none; }
+.quick-actions-menu a span { flex: 1; }
+.quick-actions-menu [role=menuitem]:disabled { opacity: .48; }
+.quick-actions-menu [role=menuitem]:not(:disabled):is(:hover, :focus-visible) { background: #edf4ec; }
+.quick-actions-menu [role=menuitem]:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+.quick-actions-menu [role=menuitem].danger { color: #a33730; }
+.quick-actions-menu [role=menuitem].danger:is(:hover, :focus-visible) { background: #fff0ef; }
+@media (pointer: coarse), (max-width: 760px) {
+  .quick-actions-trigger { width: 44px; height: 44px; }
+  .quick-actions-menu [role=menuitem] { min-height: 46px; }
+}

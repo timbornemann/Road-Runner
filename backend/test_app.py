@@ -47,6 +47,35 @@ class TravelAPI(unittest.TestCase):
         self.assertEqual(exported["purchases"][0]["notes"], source)
         self.assertEqual(exported["expenses"][0]["notes"], source)
 
+    def test_product_links_preserve_original_urls_and_survive_payment_and_export(self):
+        links = [
+            {"label": "Kompakt", "url": "https://shop.example/gas?color=gr%C3%BCn&size=1#kauf"},
+            {"label": "Alternative", "url": "http://example.org/stove"},
+        ]
+        item = self.post("purchases", {"title": "Kocher", "estimated_cost": 50, "links": links})
+        path = f"purchases/{item['id']}"
+        self.edit(path, {"paid": True, "done": True})
+        self.edit(f"expenses/{item['expense_id']}", {"amount": 45})
+        exported = self.client.get(self.path + "/export").json()
+        self.assertEqual(exported["purchases"][0]["links"], links)
+        self.assertEqual([e["amount"] for e in exported["expenses"]], [45])
+        self.assertEqual(self.edit(path, {"links": links[1:]})["links"], links[1:])
+        self.assertEqual(self.edit(path, {"links": []})["links"], [])
+
+    def test_product_links_accept_old_records_and_reject_invalid_updates(self):
+        item = self.post("purchases", {"title": "Kocher"})
+        with store.session(True) as con:
+            con.execute("UPDATE records SET data=json_remove(data, '$.links') WHERE id=?", (item["id"],))
+        self.assertEqual(self.aggregate()["purchases"][0]["links"], [])
+        path = f"purchases/{item['id']}"
+        self.edit(path, {"links": [{"url": "https://shop.example"}]})
+        for url in ("javascript:alert(1)", "//shop.example", "https://", "https://shop.example:xyz",
+                    "https://user:pass@shop.example/", "https://bad host/", "https://shop.example/\nabc"):
+            with self.subTest(url=url):
+                result = self.client.patch(self.path + "/" + path, json={"links": [{"url": url}]})
+                self.assertEqual(result.status_code, 422)
+        self.assertEqual(self.aggregate()["purchases"][0]["links"], [{"url": "https://shop.example", "label": ""}])
+
     def test_demo_and_restart_migration(self):
         demo, real = self.client.get("/api/trips").json()
         self.assertTrue(demo["is_demo"])

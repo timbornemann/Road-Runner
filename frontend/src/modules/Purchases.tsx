@@ -56,7 +56,9 @@ export default function Purchases() {
     .filter(item => filter === 'all' || item.done === (filter === 'done'))
     .sort((a, b) => Number(a.done) - Number(b.done) || b.id - a.id)
   // Keep the tag selection valid even if the current search or status has no matches.
-  const view = useTagView(items.filter(item => matchesSearch(query, item.title, ...item.tags, item.notes)), data.purchases)
+  const view = useTagView(items.filter(item => matchesSearch(
+    query, item.title, ...item.tags, item.notes, ...(item.links ?? []).flatMap(link => [link.label, link.url]),
+  )), data.purchases)
   const filtered = view.active || filter !== 'all' || searching
   const allCollapsed = view.groups.every(group => collapsed.has(group.key))
   const expenses = new Map(data.expenses.map(expense => [expense.id, expense]))
@@ -125,7 +127,7 @@ export default function Purchases() {
         <section className="purchase-list" aria-label="Anschaffungsliste">
           <div className="purchase-toolbar">
             <ListSearch items={items.filter(view.matchesTag)} query={query} onQueryChange={updateQuery}
-              title={item => item.title} label="Anschaffungen durchsuchen" placeholder="Artikel, Tags oder Notizen" />
+              title={item => item.title} label="Anschaffungen durchsuchen" placeholder="Artikel, Tags, Links oder Notizen" />
             {(view.hasTags || view.active || view.grouped) && view.controls}
           </div>
           <div className="purchase-filter-bar">

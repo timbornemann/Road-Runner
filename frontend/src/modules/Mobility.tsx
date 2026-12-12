@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { TagEditor, tripTags, useTagView } from '../Tags'
+import { matchingPlaces } from '../search'
 import ListSearch, { matchesSearch } from './ListSearch'
 import { LedgerFilter, LedgerLink, LedgerRow, LedgerSummary } from './Ledger'
 import TaggedList from './TaggedList'
@@ -56,6 +57,8 @@ function RideForm({ item, initialKind = 'ferry', onClose }: { item?: Ride; initi
   const [litres, setLitres] = useState(String(item?.quantity ?? ''))
   const [km, setKm] = useState(String(item?.odometer ?? ''))
   const [stop, setStop] = useState(String(item?.stop_id ?? ''))
+  const [stopQuery, setStopQuery] = useState('')
+  const placeNames = useId()
   const [tags, setTags] = useState(item?.tags ?? [])
   const [notes, setNotes] = useState(item?.notes || '')
   const immediate = ['fuel', 'toll', 'parking'].includes(initialKind)
@@ -70,6 +73,11 @@ function RideForm({ item, initialKind = 'ferry', onClose }: { item?: Ride; initi
     ),
   )
   const transit = kind === 'train' || kind === 'ferry'
+  const unitPrice = kind === 'fuel' && Number(litres) > 0 && Number(amount.amount) > 0 && /^[A-Z]{3}$/.test(amount.currency)
+    ? moneyLabel(Number(amount.amount) / Number(litres), amount.currency)
+    : null
+  const stops = stopQuery.trim() ? matchingPlaces(data.places, stopQuery) : data.places
+  const selectedStop = data.places.find(place => String(place.id) === stop)
   const chooseKind = (k: string) => {
     setKind(k)
     if (!item) {
@@ -114,29 +122,24 @@ function RideForm({ item, initialKind = 'ferry', onClose }: { item?: Ride; initi
       onSubmit={submit}
     >
       <div className="rr-m-grid">
-        <Field label="Art">
-          <Select value={kind} onChange={chooseKind}>
-            {Object.entries(kinds).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Reisetag / Datum">
-          <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
-        </Field>
-        <Field label="Bezeichnung" full>
-          <input
-            autoFocus
-            value={title}
-            maxLength={180}
-            placeholder={kind === 'fuel' ? 'z. B. Tankstopp in Bergen' : kinds[kind]}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-        </Field>
+        <div className="rr-field-pair rr-ride-day wide">
+          <Field label="Art">
+            <Select value={kind} onChange={chooseKind}>
+              {Object.entries(kinds).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Reisetag / Datum">
+            <input type="date" required value={date} onChange={event => {
+              const next = event.target.value
+              setDate(next)
+              if (transit && dep && next) setDep(next + dep.slice(10))
+            }} />
+          </Field>
+        </div>
         {kind === 'fuel' && (
-          <>
+          <div className="rr-field-pair wide">
             <Field label="Getankte Liter">
               <input
                 type="number"
@@ -144,6 +147,7 @@ function RideForm({ item, initialKind = 'ferry', onClose }: { item?: Ride; initi
                 min="0.001"
                 step="0.001"
                 inputMode="decimal"
+                placeholder="z. B. 35,5"
                 value={litres}
                 onChange={(e) => setLitres(e.target.value)}
               />
@@ -155,24 +159,31 @@ function RideForm({ item, initialKind = 'ferry', onClose }: { item?: Ride; initi
                 min="0"
                 step="0.001"
                 inputMode="decimal"
+                placeholder="z. B. 84250"
                 value={km}
                 onChange={(e) => setKm(e.target.value)}
               />
             </Field>
-          </>
+          </div>
         )}
         {transit && (
           <>
             <Field label="Start">
-              <input value={origin} placeholder="Abfahrtsort" onChange={(e) => setOrigin(e.target.value)} />
+              <input value={origin} list={placeNames} maxLength={500}
+                placeholder="Abfahrtsort" onChange={(e) => setOrigin(e.target.value)} />
             </Field>
             <Field label="Ziel">
               <input
                 value={destination}
+                maxLength={500}
+                list={placeNames}
                 placeholder="Ankunftsort"
                 onChange={(e) => setDestination(e.target.value)}
               />
             </Field>
+            <datalist id={placeNames}>
+              {[...new Set(data.places.map(place => place.title))].map(name => <option key={name} value={name} />)}
+            </datalist>
             <Field label="Abfahrt">
               <input
                 type="datetime-local"
@@ -200,25 +211,16 @@ function RideForm({ item, initialKind = 'ferry', onClose }: { item?: Ride; initi
           value={amount}
           onChange={setAmount}
         />
-        {data.places.length > 0 && (
-          <Field full label="Zugehöriger Stopp">
-            <Select value={stop} onChange={setStop}>
-              <option value="">Ohne Zuordnung</option>
-              {data.places.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.title}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
-        <div className="rr-m-tag-field">
-          <TagEditor value={tags} onChange={setTags} suggestions={tripTags(data)} />
-        </div>
-        <Field full label="Notizen">
-          <textarea rows={2} placeholder="Markdown möglich" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        {unitPrice && <p className="rr-field-note wide" role="status">{unitPrice} pro Liter</p>}
+        <Field label="Bezeichnung" full>
+          <input
+            value={title}
+            maxLength={180}
+            placeholder={`Optional · sonst „${kinds[kind]}“`}
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </Field>
-        <div className="rr-m-field wide rr-m-checks">
+        <div className="rr-m-field wide rr-m-checks rr-ride-checks">
           <label>
             <input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} /> Erledigt
           </label>
@@ -226,6 +228,33 @@ function RideForm({ item, initialKind = 'ferry', onClose }: { item?: Ride; initi
             <input type="checkbox" checked={paid} onChange={(e) => setPaid(e.target.checked)} /> Bezahlt
           </label>
         </div>
+        <details className="rr-extra-fields wide" open={Boolean(item?.stop_id || item?.notes || item?.tags?.length)}>
+          <summary>{data.places.length ? 'Stopp, Tags und Notizen' : 'Tags und Notizen'}</summary>
+          {data.places.length > 7 && (
+            <Field label="Stopp suchen" full
+              hint={stopQuery.trim() ? (stops.length ? stops.length + ' Treffer' : 'Keine Treffer') : undefined}>
+              <input type="search" aria-label="Stopp suchen" value={stopQuery} placeholder="Ort, Adresse oder Tag"
+                onChange={event => setStopQuery(event.target.value)} />
+            </Field>
+          )}
+          {data.places.length > 0 && (
+            <Field full label="Zugehöriger Stopp">
+              <Select value={stop} onChange={setStop}>
+                <option value="">Ohne Zuordnung</option>
+                {selectedStop && !stops.includes(selectedStop) && (
+                  <option value={stop}>{selectedStop.title} · Aktuelle Auswahl</option>
+                )}
+                {stops.map(s => (
+                  <option key={s.id} value={s.id}>{s.title}{s.address && ' · ' + s.address}</option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          <TagEditor value={tags} onChange={setTags} suggestions={tripTags(data)} />
+          <Field full label="Notizen">
+            <textarea rows={2} maxLength={16000} placeholder="Optional · Markdown möglich" value={notes} onChange={e => setNotes(e.target.value)} />
+          </Field>
+        </details>
       </div>
     </Modal>
   )
@@ -374,6 +403,7 @@ export default function Mobility({ startFuel, onHandled }: { startFuel: boolean;
           }}
         >
           <p>„{finish.title}“ als erledigt markieren?</p>
+          {finish.expense_id && !finish.paid && <p className="rr-field-note">Die Zahlung bleibt unter Finanzen als geplant vermerkt.</p>}
         </Modal>
       )}{' '}
       {remove && (

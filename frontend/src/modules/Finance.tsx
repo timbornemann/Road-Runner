@@ -67,12 +67,14 @@ function ExpenseForm({ item, onClose }: { item?: Expense; onClose: () => void })
           <input
             autoFocus
             required
+            pattern=".*\S.*"
             maxLength={180}
             placeholder="z. B. Eintritt Nationalpark"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
         </Field>
+        <MoneyFields value={amount} base={base} onChange={setAmount} />
         <Field label="Kategorie">
           <Select value={category} onChange={setCategory}>
             {!categories[category] && <option value={category}>{category}</option>}
@@ -86,19 +88,33 @@ function ExpenseForm({ item, onClose }: { item?: Expense; onClose: () => void })
         <Field label="Datum">
           <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <MoneyFields value={amount} base={base} onChange={setAmount} />
-        <Field full label="Zahlungsstatus">
-          <Select value={status} onChange={setStatus}>
-            <option value="paid">Bezahlt</option>
-            {item?.source_type !== 'shopping' && <option value="planned">Geplant</option>}
-          </Select>
-        </Field>
-        <div className="rr-m-tag-field">
-          <TagEditor value={tags} onChange={setTags} suggestions={tripTags(data)} />
-        </div>
+        {item?.source_type === 'shopping' ? (
+          <p className="rr-field-note wide">Der Einkauf ist bereits bezahlt. Änderungen am Betrag lassen den Vorrat unverändert.</p>
+        ) : (
+          <fieldset className="rr-payment-status wide">
+            <legend>Zahlungsstatus</legend>
+            <div>
+              <label>
+                <input type="radio" name="payment" checked={status === 'paid'} onChange={() => setStatus('paid')} />
+                Bezahlt
+              </label>
+              <label>
+                <input type="radio" name="payment" checked={status === 'planned'} onChange={() => setStatus('planned')} />
+                Geplant
+              </label>
+            </div>
+          </fieldset>
+        )}
         <Field full label="Notizen">
-          <textarea rows={2} placeholder="Markdown möglich" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <textarea rows={2} maxLength={16000} placeholder="Optional · Markdown möglich" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>
+        <details className="rr-extra-fields wide" open={Boolean(item?.tags?.length)}>
+          <summary>{tags.length ? `Tags (${tags.length})` : 'Tags hinzufügen'}</summary>
+          <TagEditor value={tags} onChange={setTags} suggestions={tripTags(data)} />
+        </details>
+        {(item?.source_type === 'purchases' || item?.source_type === 'mobility') && (
+          <p className="rr-field-note wide">Betrag und Zahlungsstatus werden auch {item.source_type === 'purchases' ? 'in der Anschaffung' : 'unter Auto & Verkehr'} aktualisiert.</p>
+        )}
       </div>
       {!!item?.items?.length && (
         <div className="rr-m-receipt">

@@ -896,3 +896,20 @@
     grid-template-columns: 1fr;
   }
 }
+.journal-writing-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.journal-writing-title .text-link { min-height: 42px; }
+.journal-writing { min-width: 0; }
+.journal-preview {
+  padding: 12px;
+  min-height: 140px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  overflow: auto;
+}
+.journal-checklist small { display: block; color: var(--muted); }

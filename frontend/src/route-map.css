@@ -55,6 +55,24 @@
 .rr-map-command[aria-pressed='true'] {
   background: #e8f0e4;
 }
+.rr-map-command.rr-show-places[aria-pressed='true'] {
+  color: #92470c;
+  background: #fff3e0;
+  border-color: #bf753c;
+}
+.rr-show-places span { display: none; }
+@container (min-width: 800px) {
+  .rr-show-places {
+    display: flex;
+    align-items: center;
+    width: auto;
+    gap: 7px;
+    font-size: .82rem;
+    font-weight: 650;
+    padding: 0 11px;
+  }
+  .rr-show-places span { display: inline; }
+}
 .rr-route-scope {
   display: flex;
   position: relative;

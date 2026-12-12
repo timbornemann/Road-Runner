@@ -1,7 +1,7 @@
 import { useState } from 'react'
+import { searchMatcher } from './search'
 import { Check, Link2, MapPinPlus, PackagePlus, Plus, Search, X } from 'lucide-react'
-import { api, Modal, type Place } from './shared'
-import PlaceEditor from './PlaceEditor'
+import { api, Modal } from './shared'
 import { PurchaseForm } from './modules/PurchaseForm'
 import { ModuleContext } from './modules/context'
 import { kindLabels, NotebookBacklinks, useNotebookNavigation } from './NotebookNavigation'
@@ -16,8 +16,8 @@ export function NotebookLinks({
   reload: () => Promise<void>
   notify: (message: string) => void
 }) {
-  const { data, index, open } = useNotebookNavigation()
-  const [dialog, setDialog] = useState<'pick' | 'stop' | 'purchase' | null>(null)
+  const { data, index, open, createLinkedPlace } = useNotebookNavigation()
+  const [dialog, setDialog] = useState<'pick' | 'purchase' | null>(null)
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<NotebookKind | ''>('')
   const [busy, setBusy] = useState(false)
@@ -29,15 +29,13 @@ export function NotebookLinks({
     (l) => l.source_type === source.kind && l.source_id === source.id,
   )
   const linked = new Set(outgoing.map((l) => l.target_type + '/' + l.target_id))
+  const matches = searchMatcher(query)
   const results = [...index.values()]
     .filter(
       (t) =>
         !(source.kind === t.kind && source.id === t.id) &&
         (!kind || t.kind === kind) &&
-        [t.title, t.detail, kindLabels[t.kind]]
-          .join(' ')
-          .toLocaleLowerCase('de')
-          .includes(query.trim().toLocaleLowerCase('de')),
+        matches(t.title, t.detail, kindLabels[t.kind]),
     )
     .sort((a, b) => a.title.localeCompare(b.title, 'de'))
 
@@ -111,12 +109,13 @@ export function NotebookLinks({
       <NotebookBacklinks target={source} />
       {error && !dialog && <p role="alert">{error}</p>}
       {dialog === 'pick' && (
-        <Modal title="Verknüpfungen hinzufügen" onClose={close}>
+        <Modal title="Verknüpfungen hinzufügen" onClose={close} busy={busy} wide>
           <div className="nb-picker">
             <div className="nb-picker-filters">
               <label>
                 <Search size={16} />
                 <input
+                  type="search"
                   aria-label="Einträge suchen"
                   placeholder="Einträge suchen …"
                   value={query}
@@ -154,24 +153,18 @@ export function NotebookLinks({
             </div>
             {error && <p role="alert">{error}</p>}
             <div className="nb-picker-create">
-              <button disabled={busy} className="btn btn-secondary" onClick={() => setDialog('stop')}>
+              <button disabled={busy} className="btn btn-secondary" onClick={() => createLinkedPlace(source)}>
                 <MapPinPlus size={16} /> Ort anlegen
               </button>
               <button disabled={busy} className="btn btn-secondary" onClick={() => setDialog('purchase')}>
                 <PackagePlus size={16} /> Anschaffung anlegen
               </button>
-              <button className="btn btn-primary" onClick={close}>
+              <button className="btn btn-primary" disabled={busy} onClick={close}>
                 Fertig
               </button>
             </div>
           </div>
         </Modal>
-      )}
-      {dialog === 'stop' && (
-        <PlaceEditor data={data} onClose={close}
-          createLinked={async fields => (await api<{target: Place}>(path + '/create-target', 'POST',
-            { ...sourceFields, target_type: 'place', fields })).target}
-          onSaved={async () => { await refresh('Ort angelegt und verknüpft.'); close() }} />
       )}
       {dialog === 'purchase' && (
         <ModuleContext.Provider
@@ -180,7 +173,7 @@ export function NotebookLinks({
             await refresh('Anschaffung angelegt und verknüpft.')
           } }}
         >
-          <PurchaseForm onClose={close} />
+          <PurchaseForm onClose={() => setDialog('pick')} />
         </ModuleContext.Provider>
       )}
     </section>

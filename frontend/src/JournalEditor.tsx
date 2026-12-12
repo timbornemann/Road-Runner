@@ -1,6 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Camera, Check, Heart, ImagePlus, MapPin, Search, Trash2, X } from 'lucide-react'
+import { Camera, Check, Eye, Pencil, Heart, ImagePlus, MapPin, Search, Trash2, X } from 'lucide-react'
 import { api, localDate, Modal, type Stop, type TripData } from './shared'
+import Markdown from './Markdown'
+import { matchingPlaces } from './search'
 import type { JournalEntry, JournalMedia } from './journal-types'
 
 const mediaAccept = '.jpg,.jpeg,.png,.webp,.gif,.mp4,.mov,.webm'
@@ -40,6 +42,7 @@ export function JournalEditor({
   const [date, setDate] = useState(entry?.date || initialDate || localDate())
   const [title, setTitle] = useState(entry?.title || '')
   const [text, setText] = useState(entry?.text || '')
+  const [preview, setPreview] = useState(false)
   const [stopIds, setStopIds] = useState(entry?.stop_ids || (initialStop ? [initialStop.place_id] : []))
   const [search, setSearch] = useState('')
   const [favoriteChanges, setFavoriteChanges] = useState<Record<number, boolean>>({})
@@ -152,11 +155,9 @@ export function JournalEditor({
     }
   }
 
-  const matching = data.places.filter((stop) =>
-    stop.title.toLocaleLowerCase('de').includes(search.trim().toLocaleLowerCase('de')),
-  )
+  const matching = matchingPlaces(data.places, search)
   return (
-    <Modal title={entry ? 'Eintrag bearbeiten' : 'Eintrag schreiben'} onClose={close}>
+    <Modal title={entry ? 'Eintrag bearbeiten' : 'Eintrag schreiben'} onClose={close} busy={!!status} wide>
       <form onSubmit={save} className="journal-form">
         <fieldset disabled={Boolean(status)} className="journal-fields">
           <div className="journal-field-pair">
@@ -174,16 +175,24 @@ export function JournalEditor({
               />
             </label>
           </div>
-          <label className="field">
-            Dein Eintrag (Markdown)
-            <textarea
-              rows={5}
+          <div className="journal-writing">
+            <div className="journal-writing-title">
+              <label htmlFor="journal-source" className="field">Dein Eintrag (Markdown)</label>
+              <button type="button" className="text-link" aria-pressed={preview} onClick={() => setPreview(!preview)}>
+                {preview ? <><Pencil size={15} /> Schreiben</> : <><Eye size={15} /> Vorschau</>}
+              </button>
+            </div>
+            <textarea id="journal-source" hidden={preview}
+              rows={6}
               maxLength={100000}
               placeholder="Woran möchtest du dich erinnern?"
               value={text}
               onChange={(event) => setText(event.target.value)}
             />
-          </label>
+            {preview && <div role="region" aria-label="Markdown-Vorschau" className="journal-preview">
+              {text.trim() ? <Markdown text={text} /> : 'Noch kein Eintrag.'}
+            </div>}
+          </div>
           {data.places.length > 0 && (
             <details className="journal-place-picker">
               <summary>
@@ -196,7 +205,7 @@ export function JournalEditor({
                   aria-label="Orte der Reise durchsuchen"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Orte dieser Reise suchen"
+                  placeholder="Name, Adresse, Kategorie oder Tag"
                 />
               </label>
               <div className="journal-checklist">
@@ -213,7 +222,7 @@ export function JournalEditor({
                         )
                       }
                     />
-                    {stop.title}
+                    <span>{stop.title}<small>{[stop.category, stop.address].filter(Boolean).join(' · ')}</small></span>
                   </label>
                 ))}
                 {!matching.length && <p className="empty-inline">Kein passender Ort gefunden.</p>}

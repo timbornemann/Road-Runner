@@ -26,10 +26,9 @@ import {
 import '@fontsource-variable/dm-sans/wght.css'
 import './styles.css'
 import { AgentConnection, useAgentConnection } from './AgentConnection'
-import RouteView from './Route'
 import { hashDestination, NotebookNavigation, targetIndex, targetPages } from './NotebookNavigation'
 import './notebook-links.css'
-import type { NotebookTarget } from './NotebookTypes'
+import type { NotebookSource, NotebookTarget } from './NotebookTypes'
 import Overview, { type Page } from './Overview'
 import { BudgetEditor, TripChooser, TripEditor, tripStatus } from './Trips'
 import { api, type Stop, type Trip, type TripData } from './shared'
@@ -37,6 +36,7 @@ import { useCompactLayout, useVisualViewport } from './viewport'
 
 const Notebook = lazy(() => import('./Notebook'))
 const Journal = lazy(() => import('./Journal'))
+const RouteView = lazy(() => import('./Route'))
 const Places = lazy(() => import('./Places'))
 const Modules = lazy(() => import('./Modules'))
 const items = [
@@ -89,6 +89,7 @@ function App() {
   const [drawer, setDrawer] = useState(false)
   const [toast, setToast] = useState('')
   const [quickAction, setQuickAction] = useState('')
+  const [linkSource, setLinkSource] = useState<{ tripId: number; source: NotebookSource } | null>(null)
   const [journalStop, setJournalStop] = useState<Stop>()
   const selected = useRef<number | undefined>(undefined)
   const requestedTrip = useRef<number | undefined>(hashDestination()?.tripId)
@@ -145,6 +146,7 @@ function App() {
       if (destination?.tripId && destination.tripId !== selected.current) void load(destination.tripId).catch(() => {})
       setTarget(destination?.target ?? null)
       setPage(nextPage)
+      if (nextPage !== 'places') setLinkSource(null)
       if (nextPage !== 'journal') setJournalStop(undefined)
       setDrawer(false)
       if (!destination) window.scrollTo(0, 0)
@@ -175,6 +177,7 @@ function App() {
     return () => element.close()
   }, [drawer, compact])
   function go(to: Page, record: NotebookTarget | null = null) {
+    if (to !== 'places') setLinkSource(null)
     if (to !== 'journal') setJournalStop(undefined)
     location.hash = record && data ? [to, record.kind, record.id, data.trip.id].join('/') : to
     setTarget(record)
@@ -377,21 +380,24 @@ function App() {
             ) : page === 'places' ? (
               <Suspense fallback={<p role="status">Ortekarte wird geladen …</p>}>
                 <Places key={data.trip.id} data={data} reload={reload} notify={notify}
+                  linkSource={linkSource?.tripId === data.trip.id ? linkSource.source : undefined}
                   initialPlaceId={target?.kind === 'stop' ? target.id : undefined}
                   onOpenVisit={id => openRecord({kind: 'visit', id})} />
               </Suspense>
             ) : page === 'route' ? (
-              <RouteView
-                key={nativeKey + (routeMap ? '/map' : '')}
-                data={data}
-                initialMap={routeMap}
-                reload={reload}
-                notify={notify}
-                onJournal={(stop) => {
-                  setJournalStop(stop)
-                  go('journal')
-                }}
-              />
+              <Suspense fallback={<p role="status">Routenplanung wird geladen …</p>}>
+                <RouteView
+                  key={nativeKey + (routeMap ? '/map' : '')}
+                  data={data}
+                  initialMap={routeMap}
+                  reload={reload}
+                  notify={notify}
+                  onJournal={(stop) => {
+                    setJournalStop(stop)
+                    go('journal')
+                  }}
+                />
+              </Suspense>
             ) : page === 'journal' ? (
               <Suspense fallback={<p role="status">Reisetagebuch wird geladen …</p>}>
                 <Journal
@@ -501,7 +507,13 @@ function App() {
     </div>
   )
   return (
-    <NotebookNavigation.Provider value={{ data, index, target, open: openRecord }}>
+    <NotebookNavigation.Provider value={{ data, index, target, open: openRecord,
+      createLinkedPlace: source => {
+        if (!data) return
+        setLinkSource({ tripId: data.trip.id, source })
+        navigate('places')
+      },
+    }}>
       {shell}
     </NotebookNavigation.Provider>
   )

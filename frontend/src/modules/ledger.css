@@ -175,7 +175,8 @@
 .ledger-extra { align-items: start; font-size: .89rem; color: #47624e; }
 .ledger-extra > div { flex: 1; min-width: 0; }
 .ledger-extra p { margin: 4px 0; }
-.ledger-extra .rr-m-icon-btn { color: #974239; min-height: 44px; min-width: 44px; }
+.ledger-extra .rr-m-icon-btn { min-height: 44px; min-width: 44px; }
+.ledger-extra .rr-m-icon-btn.danger { color: #974239; }
 .ledger-details { padding: 0 5px 10px 55px; }
 .ledger-payment-name { grid-column: 1 / -1; overflow-wrap: anywhere; font-weight: 650; }
 @container module-page (min-width: 60rem) {

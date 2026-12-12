@@ -194,8 +194,7 @@
   border-bottom: 1px solid var(--mod-line);
   min-height: 64px;
 }
-.rr-m-card h2,
-.rr-m-dialog h2 {
+.rr-m-card h2 {
   font-size: 1.14rem;
   line-height: 1.25;
   letter-spacing: -0.035em;
@@ -402,54 +401,9 @@
   width: 19px;
   height: 19px;
 }
-.rr-m-dialog {
-  background: #fff;
-  border: 1px solid var(--mod-line);
-  border-radius: 15px;
-  padding: 0;
-  width: min(94vw, 490px);
-  max-height: 88dvh;
-  box-shadow: 0 18px 75px #182b213d;
-  margin: auto;
-  overflow: auto;
-}
-.rr-m-dialog::backdrop {
-  background: rgba(20, 36, 27, 0.43);
-}
-.rr-m-dialog form {
-  margin: 0;
-}
-.rr-m-dialog header,
-.rr-m-dialog footer {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 16px 22px;
-  background: #fff;
-}
-.rr-m-dialog header {
-  justify-content: space-between;
-  border-bottom: 1px solid var(--mod-line);
-  position: sticky;
-  top: 0;
-  z-index: 2;
-}
-.rr-m-dialog footer {
-  justify-content: flex-end;
-  border-top: 1px solid var(--mod-line);
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-}
-.rr-m-dialog h2 {
-  font-size: 1.2rem;
-}
 .rr-m-dialog h3 {
   font-size: 0.94rem;
   margin: 0 0 12px;
-}
-.rr-m-formbody {
-  padding: 20px 22px;
 }
 .rr-m-formbody > p {
   margin: 0;
@@ -827,48 +781,6 @@
   }
   .rr-m-shopping-check {
     gap: 10px;
-  }
-  .rr-m-dialog[open] {
-    position: fixed;
-    inset: auto 0;
-    top: calc(var(--visual-viewport-top, 0px) + var(--visual-viewport-height, 100dvh));
-    transform: translateY(-100%);
-    margin: 0 auto;
-    width: min(100%, 42rem);
-    max-width: 100%;
-    max-height: var(--visual-viewport-height, 100dvh);
-    border: 0;
-    border-radius: 14px 14px 0 0;
-    overflow: hidden;
-  }
-  .rr-m-dialog form {
-    display: flex;
-    flex-direction: column;
-    max-height: inherit;
-  }
-  .rr-m-dialog header,
-  .rr-m-dialog footer {
-    flex: none;
-    position: static;
-    gap: 8px;
-    padding: 8px max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
-  }
-  .rr-m-dialog header {
-    padding-top: max(8px, env(safe-area-inset-top));
-  }
-  .rr-m-dialog footer {
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
-  }
-  .rr-m-dialog .rr-m-formbody {
-    overflow: auto;
-    overscroll-behavior: contain;
-    scroll-padding-block: 12px;
-    padding: 14px max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left));
-    min-height: 0;
-    overflow-wrap: anywhere;
-  }
-  html:has(.rr-m-dialog[open]) {
-    overflow: hidden;
   }
   .rr-m-grid {
     gap: 12px;

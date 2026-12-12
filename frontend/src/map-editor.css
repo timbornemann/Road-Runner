@@ -1,0 +1,133 @@
+.map-editor {
+  --side-gutter: 15px;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  padding: 0 var(--side-gutter);
+  background: white;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 74px;
+  overflow-wrap: anywhere;
+  container: editor-panel / inline-size;
+}
+.map-editor > header, .map-editor .actions {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  z-index: 4;
+  margin-inline: calc(-1 * var(--side-gutter));
+  padding: 10px var(--side-gutter);
+  gap: 8px;
+  background: white;
+}
+.map-editor > header {
+  top: 0;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+.map-editor > header h2 { font-size: 1.15rem; margin: 0; letter-spacing: -.03em; }
+.map-editor > header button {
+  background: var(--canvas);
+  flex: none;
+  border-radius: 50%;
+  height: 40px;
+  width: 40px;
+}
+.map-editor .actions {
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  margin-top: 2px;
+}
+.map-editor .actions button { flex: 1 1 auto; padding-inline: 8px; min-height: 44px; font-size: .85rem; }
+.map-editor :is(.field, .rr-visit-form, .pl-editor, .pl-symbol-field) { min-width: 0; }
+.map-editor .rr-visit-form { grid-template-columns: minmax(0, 1fr); }
+.map-editor :is(input:not([type='checkbox'],[type='file']),textarea,select) {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  font-size: .91rem;
+  font-weight: 450;
+  color: var(--ink);
+  padding: 9px 10px;
+  border: 1px solid #cfd9cf;
+  background: white;
+  border-radius: 8px;
+}
+.map-editor .visit-query input[type='search'] {
+  width: 100%;
+  padding-inline-start: 40px;
+  min-height: 46px;
+}
+.map-editor .visit-results {
+  max-height: max(220px, calc(var(--visual-viewport-height, 100dvh) - 370px));
+}
+.map-editor .pl-symbol-field > .btn { width: 100%; }
+.map-editor textarea { resize: vertical; }
+.map-editor .text-link { min-height: 42px; }
+.map-editor .location-action { min-height: 44px; }
+:where(.rr-route-layout,.pl-atlas):has(.map-editor) {
+  grid-template-columns: clamp(360px, 34%, 510px) minmax(0, 1fr);
+}
+:is(.rr-route-layout,.pl-atlas):has(.location-picker) :is(.rr-road-map-tools,.rr-road-result,.pl-map-wrap > .pl-map-tools) {
+  display: none;
+}
+.editor-map-tools {
+  display: flex;
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  gap: 6px;
+  z-index: 2;
+}
+.editor-map-tools .editor-back { display: none; }
+.editor-map-hint {
+  z-index: 1;
+  background: var(--forest);
+  color: #fff;
+  position: absolute;
+  pointer-events: none;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 10px 14px;
+  font-size: .84rem;
+  font-weight: 550;
+  border-radius: 10px;
+  box-shadow: 0 3px 14px #18362438;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+:is(.rr-map,.pl-map):has(.editor-map-hint) :is(.rr-map-warning,.pl-tile-status) {
+  bottom: auto;
+  top: 72px;
+  pointer-events: none;
+}
+:where(.rr-route-layout,.pl-atlas):has(.location-picker) .pl-pin.external {
+  background: #b3531c;
+  color: #fff;
+  border-color: white;
+}
+@container editor-panel (max-width: 410px) {
+  .map-editor .pl-editor-pair { grid-template-columns: minmax(0, 1fr); }
+  .map-editor .pl-link-fields { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .map-editor .pl-link-fields input { grid-column: 1; }
+  .map-editor .pl-link-fields button { grid-column: 2; grid-row: 1/3; align-self: center; }
+}
+@container editor-panel (max-width: 340px) {
+  .map-editor .rr-form-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1000px) {
+  .map-editor { --side-gutter: 12px; }
+  .map-editor :is(input:not([type='checkbox'],[type='file']),textarea,select) {
+    font-size: max(16px, 1rem);
+    min-height: 44px;
+  }
+  .map-editor > header { padding-block: 6px; }
+  .map-editor .visit-results { max-height: max(180px, calc(var(--visual-viewport-height, 100dvh) - 425px)); }
+  .map-editor .actions { bottom: 0; }
+  .editor-map-tools .editor-back { display: inline-flex; min-height: 44px; }
+}

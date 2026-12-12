@@ -1,3 +1,5 @@
+import type { Place } from './shared'
+
 export function searchKey(text: string) {
   return text.trim().normalize('NFC').toLocaleLowerCase('de')
     .replaceAll('ß', 'ss').replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue')
@@ -14,4 +16,9 @@ export function searchMatcher(query: string) {
 
 export function matchesSearch(query: string, ...fields: (string | null | undefined)[]) {
   return searchMatcher(query)(...fields)
+}
+
+export function matchingPlaces(places: Place[], query: string) {
+  const matches = searchMatcher(query)
+  return places.filter(p => matches(p.title, p.category, p.address, p.description, ...p.tags))
 }

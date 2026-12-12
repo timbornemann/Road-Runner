@@ -1,4 +1,5 @@
 import { NotebookBacklinks, useNotebookNavigation } from '../NotebookNavigation'
+import { useQuickActions, type QuickAction } from '../QuickActions'
 import { useEffect, useId, useRef, useState } from 'react'
 import { TagChips, TagEditor, tagKey, tripTags, useTagView } from '../Tags'
 import TaggedList from './TaggedList'
@@ -63,6 +64,32 @@ function ItemForm({ shelf, item, prefill, onClose, onSaved, onDelete }: Editor &
     onSaved()
   }
   const tagEditor = <TagEditor key={revision} value={tags} onChange={setTags} suggestions={tripTags(data)} />
+  const amounts = (
+    <>
+      <Field label="Menge">
+        <input
+          type="number"
+          min={stock ? '0' : '0.001'}
+          step="0.001"
+          required
+          inputMode="decimal"
+          value={quantity}
+          onFocus={onClose ? event => event.target.select() : undefined}
+          onChange={(e) => setQuantity(e.target.value)}
+        />
+      </Field>
+      <Field label="Einheit">
+        <input list={id + '-unit'} maxLength={40} value={unit}
+          onFocus={onClose ? event => event.target.select() : undefined}
+          onChange={(e) => setUnit(e.target.value)} />
+        <datalist id={id + '-unit'}>
+          {['Stk.', 'kg', 'g', 'l', 'ml', 'Packung', 'Dose', 'Flasche'].map((u) => (
+            <option value={u} key={u} />
+          ))}
+        </datalist>
+      </Field>
+    </>
+  )
   const fields = (
     <div className="rr-m-grid">
       <Field full label="Artikel">
@@ -88,38 +115,17 @@ function ItemForm({ shelf, item, prefill, onClose, onSaved, onDelete }: Editor &
           ))}
         </datalist>
       </Field>
-      <Field label="Menge">
-        <input
-          type="number"
-          min={stock ? '0' : '0.001'}
-          step="0.001"
-          required
-          inputMode="decimal"
-          value={quantity}
-          onChange={(e) => setQuantity(e.target.value)}
-        />
-      </Field>
-      <Field label="Einheit">
-        <input list={id + '-unit'} maxLength={40} value={unit} onChange={(e) => setUnit(e.target.value)} />
-        <datalist id={id + '-unit'}>
-          {['Stk.', 'kg', 'g', 'l', 'ml', 'Packung', 'Dose', 'Flasche'].map((u) => (
-            <option value={u} key={u} />
-          ))}
-        </datalist>
-      </Field>
+      {onClose ? <div className="rr-field-pair wide">{amounts}</div> : amounts}
       {existing && !item && (
         <small className="pantry-hint wide">
           Bereits im Vorrat · {qty(existing.quantity)} {existing.unit}{stock ? ' · Die Menge wird addiert.' : ''}
         </small>
       )}
-      {onClose ? (
-        <div className="rr-m-tag-field">{tagEditor}</div>
-      ) : (
-        <details className="rr-m-tag-field pantry-tags">
-          <summary>Tags {tags.length ? '(' + tags.length + ')' : 'hinzufügen'}</summary>
-          {tagEditor}
-        </details>
-      )}
+      <details className={onClose ? 'rr-extra-fields wide' : 'rr-m-tag-field pantry-tags'}
+        open={Boolean(item?.tags?.length || prefill?.tags?.length)}>
+        <summary>Tags {tags.length ? '(' + tags.length + ')' : 'hinzufügen'}</summary>
+        {tagEditor}
+      </details>
       {onDelete && item && (
         <button type="button" className="pantry-delete wide" onClick={onDelete} aria-label={item.name + ' löschen'}>
           <Trash2 size={16} /> Artikel löschen
@@ -173,6 +179,7 @@ function ItemForm({ shelf, item, prefill, onClose, onSaved, onDelete }: Editor &
 function Consume({ item, onClose }: { item: Stock; onClose: () => void }) {
   const { save } = useTrip()
   const [value, setValue] = useState(String(Math.min(1, item.quantity)))
+  const remaining = item.quantity - Number(value)
   return (
     <Modal
       title="Verbrauch abbuchen"
@@ -185,7 +192,7 @@ function Consume({ item, onClose }: { item: Stock; onClose: () => void }) {
     >
       <Field
         label={`${item.name} · Verbrauch in ${item.unit || 'Einheiten'}`}
-        hint={`Im Vorrat: ${qty(item.quantity)} ${item.unit}`}
+        hint={`Im Vorrat · ${qty(item.quantity)} ${item.unit}`}
       >
         <input
           autoFocus
@@ -196,12 +203,18 @@ function Consume({ item, onClose }: { item: Stock; onClose: () => void }) {
           max={item.quantity}
           required
           value={value}
+          onFocus={event => event.target.select()}
           onChange={(e) => setValue(e.target.value)}
         />
       </Field>
       <button type="button" className="pantry-use-all" onClick={() => setValue(String(item.quantity))}>
         Gesamten Vorrat übernehmen
       </button>
+      {Number(value) > 0 && (
+        <p className="rr-field-note" role="status">
+          {remaining < 0 ? 'Der Verbrauch übersteigt den Vorrat.' : `Danach im Vorrat · ${qty(remaining)} ${item.unit}`}
+        </p>
+      )}
     </Modal>
   )
 }
@@ -243,10 +256,13 @@ function Checkout({
         <MoneyFields label="Bon-Gesamtbetrag" value={price} base={data.trip.currency} onChange={setPrice} />
       </div>
       <div className="rr-m-checkout-items pantry-checkout-items">
-        <h3>Gekaufte Mengen</h3>
+        <h3>Gekaufte Mengen ({items.length})</h3>
         <small>Bei Teilmengen bleibt der Rest auf der Einkaufsliste.</small>
         {items.map((item) => (
-          <Field key={item.id} label={`${item.name} (${item.unit || 'Menge'})`}>
+          <Field key={item.id} label={`${item.name} (${item.unit || 'Menge'})`}
+            hint={Number(amounts[item.id]) > 0 && Number(amounts[item.id]) < item.quantity
+              ? `Bleibt offen · ${qty(item.quantity - Number(amounts[item.id]))} ${item.unit}`
+              : undefined}>
             <input
               type="number"
               aria-label={`Gekaufte Menge ${item.name}`}
@@ -256,16 +272,18 @@ function Checkout({
               min="0.001"
               max={item.quantity}
               value={amounts[item.id]}
+              onFocus={event => event.target.select()}
               onChange={(e) => setAmounts({ ...amounts, [item.id]: e.target.value })}
             />
           </Field>
         ))}
       </div>
       <div className="rr-m-grid">
-        <Field label="Belegbezeichnung" full>
-          <input required value={title} onChange={(e) => setTitle(e.target.value)} />
+        <Field label="Belegbezeichnung">
+          <input required pattern=".*\S.*" maxLength={250} value={title}
+            onFocus={event => event.target.select()} onChange={(e) => setTitle(e.target.value)} />
         </Field>
-        <Field full label="Einkaufsdatum">
+        <Field label="Einkaufsdatum">
           <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </div>
@@ -275,31 +293,43 @@ function Checkout({
 
 function Receipt({ entry }: { entry: Expense }) {
   const { data } = useTrip()
+  const { open } = useNotebookNavigation()
+  const quick = useQuickActions()
+  const [expanded, setExpanded] = useState(false)
+  const actions: QuickAction[] = [
+    { label: 'Buchung öffnen', icon: ReceiptText, onClick: () => open({ kind: 'expense', id: entry.id }) },
+    { label: expanded ? 'Beleg zuklappen' : 'Beleg aufklappen', icon: ChevronDown, onClick: () => setExpanded(!expanded) },
+  ]
   return (
-    <details className="pantry-receipt">
-      <summary>
-        <ReceiptText size={19} />
-        <span><strong>{entry.title}</strong><small>{todayLabel(entry.date)} · {entry.items.length} Artikel</small></span>
-        <span>
-          <strong>{moneyLabel(entry.base_amount, data.trip.currency)}</strong>
-          {entry.currency !== data.trip.currency && <small>{moneyLabel(entry.amount, entry.currency)}</small>}
-        </span>
-        <ChevronDown size={16} />
-      </summary>
-      <div>
-        {entry.items.map(item => (
-          <p key={item.id}>{item.name}<span>{qty(item.quantity)} {item.unit}</span></p>
-        ))}
-        <TagChips tags={entry.tags} />
-        {entry.notes && <Markdown text={entry.notes} className="rr-m-record-notes" />}
-      </div>
-    </details>
+    <div className="pantry-receipt-row" onContextMenu={event => quick.open(event, actions, entry.title)}>
+      <details className="pantry-receipt" open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
+        <summary>
+          <ReceiptText size={19} />
+          <span><strong>{entry.title}</strong><small>{todayLabel(entry.date)} · {entry.items.length} Artikel</small></span>
+          <span>
+            <strong>{moneyLabel(entry.base_amount, data.trip.currency)}</strong>
+            {entry.currency !== data.trip.currency && <small>{moneyLabel(entry.amount, entry.currency)}</small>}
+          </span>
+          <ChevronDown size={16} />
+        </summary>
+        <div>
+          {entry.items.map(item => (
+            <p key={item.id}>{item.name}<span>{qty(item.quantity)} {item.unit}</span></p>
+          ))}
+          <TagChips tags={entry.tags} />
+          {entry.notes && <Markdown text={entry.notes} className="rr-m-record-notes" />}
+        </div>
+      </details>
+      {quick.button(actions, entry.title)}
+      {quick.menu}
+    </div>
   )
 }
 
 export default function Pantry({ startShopping, onHandled }: { startShopping?: boolean; onHandled?: () => void }) {
   const { data, save } = useTrip()
   const { target, index } = useNotebookNavigation()
+  const quick = useQuickActions()
   const [tab, setTab] = useState<Tab>(startShopping || target?.kind === 'shopping' ? 'shopping' : 'pantry')
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
@@ -355,6 +385,29 @@ export default function Pantry({ startShopping, onHandled }: { startShopping?: b
     ? [['all', 'Alle'], ['empty', 'Aufgebraucht']]
     : [['all', 'Alle'], ['open', 'Offen'], ['basket', 'Im Korb']]
 
+  function actionsFor(item: Stock | Shopping): QuickAction[] {
+    const shelf = 'done' in item ? 'shopping' : 'pantry'
+    const actions: QuickAction[] = [
+      { label: 'Bearbeiten', icon: Pencil, onClick: () => setEditor({ shelf, item }) },
+      { label: 'Löschen', icon: Trash2, danger: true, onClick: () => setRemove({ shelf, item }) },
+    ]
+    if ('done' in item) {
+      const inBasket = selected.includes(item.id)
+      if (inBasket) actions.unshift({
+        label: 'Einkauf abschließen (' + selection.length + ')', icon: CheckCheck, onClick: () => setCheckout(selection),
+      })
+      actions.unshift({
+        label: inBasket ? 'Aus dem Korb nehmen' : 'In den Korb legen', icon: ShoppingBasket, onClick: () => toggle(item.id),
+      })
+    } else {
+      actions.unshift({
+        label: 'Nachkaufen', icon: ShoppingCart, onClick: () => setEditor({ shelf: 'shopping', prefill: item }),
+      })
+      if (item.quantity > 0) actions.unshift({ label: 'Verbrauchen', icon: CircleMinus, onClick: () => setConsume(item) })
+    }
+    return actions
+  }
+
   return (
     <div className="rr-module pantry">
       <header className="rr-m-header pantry-header">
@@ -406,7 +459,8 @@ export default function Pantry({ startShopping, onHandled }: { startShopping?: b
             <TaggedList key="pantry" view={stockView} emptyIcon={Package} query={query}
               emptyText={noMatch || (filter === 'empty' ? 'Keine Artikel aufgebraucht.' : 'Trage hier deine ersten Lebensmittel ein.')}>
               {item => (
-                <div key={item.id} className="rr-m-row pantry-item">
+                <div key={item.id} className="rr-m-row pantry-item"
+                  onContextMenu={event => quick.open(event, actionsFor(item), item.name)}>
                   <div className="pantry-info">
                     <strong>{item.name}</strong>
                     <TagChips tags={item.tags} />
@@ -424,6 +478,7 @@ export default function Pantry({ startShopping, onHandled }: { startShopping?: b
                       onClick={() => setEditor({ shelf: 'shopping', prefill: item })} />
                     <IconButton icon={Pencil} label={item.name + ' bearbeiten'}
                       onClick={() => setEditor({ shelf: 'pantry', item })} />
+                    {quick.button(actionsFor(item), item.name)}
                   </div>
                 </div>
               )}
@@ -433,7 +488,8 @@ export default function Pantry({ startShopping, onHandled }: { startShopping?: b
               emptyText={noMatch || (!open.length ? 'Deine Einkaufsliste ist leer.' :
                 filter === 'basket' ? 'Noch keine Artikel im Korb.' : 'Alle Artikel liegen im Korb.')}>
               {item => (
-                <div className="rr-m-shopping-row pantry-item" key={item.id}>
+                <div className="rr-m-shopping-row pantry-item" key={item.id}
+                  onContextMenu={event => quick.open(event, actionsFor(item), item.name)}>
                   <label className="rr-m-shopping-check">
                     <input type="checkbox" checked={selected.includes(item.id)} onChange={() => toggle(item.id)} />
                     <span className="pantry-info">
@@ -444,6 +500,7 @@ export default function Pantry({ startShopping, onHandled }: { startShopping?: b
                   </label>
                   <IconButton icon={Pencil} label={item.name + ' bearbeiten'}
                     onClick={() => setEditor({ shelf: 'shopping', item })} />
+                  {quick.button(actionsFor(item), item.name)}
                   <NotebookBacklinks target={{ kind: 'shopping', id: item.id }} />
                 </div>
               )}
@@ -471,6 +528,7 @@ export default function Pantry({ startShopping, onHandled }: { startShopping?: b
           </Card>
         )}
       </div>
+      {quick.menu}
       {editor && (
         <ItemForm {...editor} onClose={() => setEditor(null)}
           onSaved={() => {

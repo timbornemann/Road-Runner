@@ -5,6 +5,7 @@ import { Map as MapIcon } from 'lucide-react'
 import type { Stop } from './shared'
 import type { RoadLeg } from './RoadRouteMap'
 import MapPointPopup from './MapPointPopup'
+import { useEditorMap } from './MapEditor'
 
 export type Coordinates = [number, number]
 
@@ -19,6 +20,8 @@ interface MapProps {
   roadLegs?: RoadLeg[]
   visibleIds?: ReadonlySet<number>
   onSelect?: (stop: Stop) => void
+  onStopContext?: (event: MouseEvent, stop: Stop) => void
+  onMapContext?: (event: MouseEvent, coords: Coordinates) => void
   onPick?: (coords: Coordinates) => void
   picked?: Coordinates | null
   popup?: { stop: Stop; content: ReactNode } | null
@@ -38,6 +41,8 @@ export function TripMap({
   stops,
   visibleIds,
   onSelect,
+  onStopContext,
+  onMapContext,
   onPick,
   picked,
   connectStops = true,
@@ -55,8 +60,9 @@ export function TripMap({
   const visiblePoints = useRef<Coordinates[]>([])
   const [stack, setStack] = useState<string | null>(null)
   const lastPin = useRef<number | null>(null)
-  const action = useRef({ onPick, onSelect, popup, onDismiss, stack })
-  action.current = { onPick, onSelect, popup, onDismiss, stack }
+  const editing = useEditorMap(map)
+  const action = useRef({ onPick, onSelect, popup, onDismiss, stack, onStopContext, onMapContext, editing })
+  action.current = { onPick, onSelect, popup, onDismiss, stack, onStopContext, onMapContext, editing }
   const lastFit = useRef('')
   const [tileError, setTileError] = useState(false)
   const immersive = fitRequest !== undefined
@@ -93,7 +99,13 @@ export function TripMap({
       .addTo(map)
     map.attributionControl.setPrefix(false)
     layersRef.current = L.layerGroup().addTo(map)
+    if (action.current.onMapContext) map.on('contextmenu', event => {
+      if (action.current.editing) return
+      const { lat, lng } = event.latlng.wrap()
+      action.current.onMapContext?.(event.originalEvent, [Number(lat.toFixed(6)), Number(lng.toFixed(6))])
+    })
     map.on('click', (event: L.LeafletMouseEvent) => {
+      if (action.current.editing) return
       if (action.current.popup || action.current.stack) {
         action.current.onDismiss?.()
         setStack(null)
@@ -109,7 +121,7 @@ export function TripMap({
       const nowHidden = !host.current?.clientWidth || !host.current?.clientHeight
       map.invalidateSize()
       if (nowHidden && !hidden) setStack(null)
-      if (!nowHidden && hidden && !action.current.popup) fitPlaces(map, visiblePoints.current)
+      if (!nowHidden && hidden && !action.current.popup && !action.current.editing) fitPlaces(map, visiblePoints.current)
       hidden = nowHidden
     })
     resize.observe(host.current)
@@ -124,6 +136,7 @@ export function TripMap({
 
   const groups = useMemo(() => {
     const groups = new Map<string, { stop: Stop; label: string }[]>()
+    if (editing) return groups
     const pins = [...stops.filter((s) => !s.saved), ...stops.filter((s) => s.saved)]
     pins.forEach((stop, index) => {
       if (visibleIds && !visibleIds.has(stop.id)) return
@@ -135,7 +148,7 @@ export function TripMap({
       groups.set(key, group)
     })
     return groups
-  }, [stops, visibleIds, numbers])
+  }, [stops, visibleIds, numbers, editing])
 
   useEffect(() => {
     const layer = layersRef.current
@@ -200,6 +213,10 @@ export function TripMap({
         } else marker.openTooltip()
       }
       marker.on('click', activate)
+      if (action.current.onStopContext) marker.on('contextmenu', event => {
+        if (group.length > 1) activate()
+        else action.current.onStopContext?.(event.originalEvent, stop)
+      })
       marker.getElement()?.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return
         event.preventDefault()
@@ -218,6 +235,7 @@ export function TripMap({
         interactive: false,
       }).addTo(layer)
     }
+    if (editing) return
     const signature = allCoords
       .map((coords) => coords.join(','))
       .sort()
@@ -227,7 +245,7 @@ export function TripMap({
       lastFit.current = signature
       if (!action.current.popup && host.current?.clientWidth && host.current.clientHeight) fitPlaces(map, allCoords)
     }
-  }, [map, stops, groups, visibleIds, picked, connectStops, roadLegs, popup?.stop.id])
+  }, [map, stops, groups, visibleIds, picked, connectStops, roadLegs, popup?.stop.id, editing])
 
   useEffect(() => {
     setStack(null)
@@ -266,7 +284,7 @@ export function TripMap({
   return (
     <div className={'rr-map' + (onPick ? ' can-pick' : '')}>
       <div ref={host} className="rr-map-surface" aria-label="Reisekarte" />
-      {map && coords && (popup || choices) && (
+      {map && !editing && coords && (popup || choices) && (
         <MapPointPopup key={popup ? popup.stop.id : stack} map={map} coords={coords} onClose={close}
           label={popup ? 'Besuchsdetails' : 'Besuch auswählen'}>
           {popup ? popup.content : (

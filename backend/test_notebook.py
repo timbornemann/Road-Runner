@@ -137,6 +137,23 @@ class NotebookAPI(unittest.TestCase):
         self.assertEqual(self.trip_data()["stops"], [stop["target"]])
         self.assertEqual(self.trip_data()["notebook"], EMPTY_BOOK)
 
+    def test_linked_place_cannot_replace_a_concurrently_saved_osm_place(self):
+        topic = self.topic("Vorbereitung")
+        note = self.note(topic, "Anfahrt")["id"]
+        create = self.book + "/links/create-target"
+        fields = {"title": "Hafen", "osm_type": "node", "osm_id": 231}
+        existing = self.post(self.path + "/places", **fields)
+        body = {"source_type": "note", "source_id": note, "target_type": "place",
+                "fields": {**fields, "title": "Zufahrt"}}
+        self.assertEqual(self.client.post(create, json=body).status_code, 409)
+        data = self.trip_data()
+        self.assertEqual(data["places"], [existing])
+        self.assertEqual(data["notebook"]["links"], [])
+        body["fields"]["osm_id"] = 232
+        saved = self.post(create, **body)
+        self.assertEqual(saved["link"]["target_id"], saved["target"]["id"])
+        self.assertEqual(saved["link"]["source_id"], note)
+
     def test_reference_types_and_membership_survive_export_and_clean_up(self):
         topic = self.topic("Küste")
         second = self.topic("Handbuch")

@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Check, Eye, Heading, Link as LinkIcon, List, ListChecks, Search, Table2, Trash2 } from 'lucide-react'
 import Markdown from './Markdown'
+import { matchingPlaces } from './search'
 import { api, Modal, type TripData } from './shared'
 import {
   positionOrder,
@@ -24,6 +25,7 @@ function EditorForm({
   children,
   submitLabel = 'Speichern',
   danger = false,
+  wide = false,
   disabled = false,
 }: {
   title: string
@@ -32,6 +34,7 @@ function EditorForm({
   children: ReactNode
   submitLabel?: string
   danger?: boolean
+  wide?: boolean
   disabled?: boolean
 }) {
   const lock = useRef(false)
@@ -55,9 +58,9 @@ function EditorForm({
   return (
     <Modal
       title={title}
-      onClose={() => {
-        if (!lock.current) close()
-      }}
+      onClose={close}
+      busy={busy}
+      wide={wide}
     >
       <form onSubmit={handle} className="nb-form">
         <fieldset disabled={busy}>{children}</fieldset>
@@ -285,6 +288,7 @@ export function NoteEditor({
       title={note ? 'Notiz bearbeiten' : 'Notiz anlegen'}
       close={close}
       submit={submit}
+      wide
       disabled={!!conflict}
     >
       <label className="field">
@@ -324,7 +328,7 @@ export function NoteEditor({
             aria-pressed={preview}
             onClick={() => setPreview(!preview)}
           >
-            <Eye size={16} /> Vorschau
+            <Eye size={16} /> {preview ? 'Schreiben' : 'Vorschau'}
           </button>
         </div>
         <textarea
@@ -388,9 +392,7 @@ export function AreaEditor({ data, close, saved, area }: EditorProps & { area?: 
   const [name, setName] = useState(area?.name ?? '')
   const [query, setQuery] = useState('')
   const [ids, setIds] = useState(area?.stop_ids ?? [])
-  const filtered = data.places.filter((s) =>
-    s.title.toLocaleLowerCase('de').includes(query.trim().toLocaleLowerCase('de')),
-  )
+  const filtered = matchingPlaces(data.places, query)
   async function submit() {
     const url = '/api/trips/' + data.trip.id + '/notebook/areas'
     const value = await api<NotebookArea>(area ? url + '/' + area.id : url, area ? 'PATCH' : 'POST', {
@@ -406,7 +408,7 @@ export function AreaEditor({ data, close, saved, area }: EditorProps & { area?: 
         <input required value={name} maxLength={250} onChange={(e) => setName(e.target.value)} />
       </label>
       <div>
-        <h3>Orte im Gebiet</h3>
+        <h3>Orte im Gebiet · {ids.length} ausgewählt</h3>
         {data.places.length ? (
           <>
             <label className="nb-search">
@@ -414,7 +416,7 @@ export function AreaEditor({ data, close, saved, area }: EditorProps & { area?: 
               <input
                 type="search"
                 aria-label="Orte im Gebiet suchen"
-                placeholder="Orte suchen"
+                placeholder="Name, Adresse, Kategorie oder Tag"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -429,7 +431,7 @@ export function AreaEditor({ data, close, saved, area }: EditorProps & { area?: 
                       setIds(e.target.checked ? [...ids, stop.id] : ids.filter((id) => id !== stop.id))
                     }
                   />
-                  {stop.title}
+                  <span>{stop.title}<small>{[stop.category, stop.address].filter(Boolean).join(' · ')}</small></span>
                 </label>
               ))}
               {!filtered.length && <p>Kein passender Ort gefunden.</p>}

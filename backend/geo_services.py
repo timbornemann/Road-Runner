@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -65,6 +66,9 @@ def request_json(service, url, form=None, *, cache=False):
             with urlopen(req, timeout=6 if service == "OVERPASS" else 12) as response:
                 raw = response.read(8_000_001)
             if len(raw) > 8_000_000:
+                # Retry long road trips in smaller batches without raising the response limit.
+                if service == "OSRM":
+                    return {"code": "TooBig"}
                 raise ValueError("response too large")
             value = json.loads(raw)
             if not isinstance(value, dict):
@@ -84,6 +88,8 @@ def request_json(service, url, form=None, *, cache=False):
         except (OSError, URLError, ValueError) as exc:
             if service == "OVERPASS":
                 _overpass_retry_after[url] = time.monotonic() + 45
+            if service == "OSRM" and isinstance(getattr(exc, "reason", exc), TimeoutError):
+                raise HTTPException(503, "Der Routingdienst hat nicht rechtzeitig geantwortet. Bitte erneut versuchen.") from exc
             raise HTTPException(503, "Der Kartendienst konnte nicht erreicht oder gelesen werden.") from exc
         if cache:
             entries[key] = (time.monotonic(), value)
@@ -202,14 +208,29 @@ def coord_key(stop):
     return f'{stop["lon"]:.6f},{stop["lat"]:.6f}'
 
 
+def unavailable_leg(message):
+    return {"status": "unavailable", "message": message, "distance_m": None, "duration_s": None, "geometry": []}
+
+
 def osrm_batch(provider, points):
     path = "/route/v1/driving/" + ";".join(points)
     # A mountain summit must not silently snap to a distant highway.
     params = {"steps": "true", "overview": "false", "geometries": "geojson", "radiuses": ";".join(["300"] * len(points))}
     result = request_json("OSRM", provider + path + "?" + urlencode(params))
-    if result.get("code") in ("NoRoute", "NoSegment", "TooBig"):
+    errors = {
+        "NoRoute": "Keine durchgehende Autoverbindung gefunden. Prüfe die Strecke zwischen beiden Stopps.",
+        "NoSegment": "Bei einem Stopp liegt keine befahrbare Straße im Umkreis von 300 m. Wähle einen Zufahrtspunkt.",
+        "TooBig": "Der Fahrabschnitt ist zu lang für eine Berechnung. Füge einen Zwischenstopp hinzu.",
+    }
+    if result.get("code") in errors:
         if len(points) == 2:
-            return [None]
+            leg = unavailable_leg(errors[result["code"]])
+            if result["code"] == "NoSegment":
+                # OSRM may identify the zero-based coordinate that failed to snap.
+                match = re.search(r"for coordinate ([01])\b", str(result.get("message", "")))
+                if match:
+                    leg["unreachable"] = "from" if match[1] == "0" else "to"
+            return [leg]
         middle = len(points) // 2
         return osrm_batch(provider, points[:middle + 1]) + osrm_batch(provider, points[middle:])
     routes = result.get("routes") or []
@@ -226,7 +247,7 @@ def osrm_batch(provider, points):
                         line.append(point)
         metrics = [leg.get("distance"), leg.get("duration")]
         if not line or not all(isinstance(n, (float, int)) and math.isfinite(n) and n >= 0 for n in metrics):
-            legs.append(None)
+            legs.append(unavailable_leg("Der Routingdienst hat keinen verwertbaren Fahrabschnitt geliefert."))
         else:
             legs.append({"status": "ok", "distance_m": metrics[0], "duration_s": metrics[1], "geometry": line})
     return legs
@@ -265,13 +286,16 @@ def road_route(tid: int, body: RouteRequest):
                 end += 1
             try:
                 sections = osrm_batch(provider, points[index:end + 1])
-            except HTTPException:
+            except HTTPException as exc:
+                for key in keys[index:]:
+                    if key and key not in known:
+                        known[key] = unavailable_leg(exc.detail)
                 break  # Keep earlier results and show gaps for remaining unavailable spans.
             with store.session(True) as con:
                 store.trip(con, tid)
                 for key, section in zip(keys[index:end], sections):
                     known[key] = section
-                    if section:
+                    if section["status"] == "ok":
                         con.execute("INSERT OR REPLACE INTO road_legs VALUES (?,?,?,?)",
                                     (tid, provider, key, json.dumps(section, separators=(",", ":"))))
             index = end

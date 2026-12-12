@@ -531,17 +531,14 @@ a.pl-coords {
   flex-wrap: wrap;
   font-size: 0.8rem;
 }
-.pl-editor {
-  display: grid;
-  gap: 14px;
-}
-.pl-editor > fieldset {
+.pl-editor, .pl-editor > fieldset {
   padding: 0;
   margin: 0;
   border: 0;
   display: grid;
   gap: 12px;
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .pl-editor-pair {
   display: grid;
@@ -684,7 +681,7 @@ a.pl-coords {
   .pl-link-fields { grid-template-columns: minmax(0, 1fr) auto; }
   .pl-link-fields input { grid-column: 1; }
   .pl-link-fields .btn-icon { grid-column: 2; grid-row: 1 / 3; align-self: center; }
-  .pl-editor-pair:has(.pl-symbol-field) {
+  .pl-editor-pair {
     grid-template-columns: 1fr;
   }
 }

@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { ArrowRight, CalendarDays, Check, MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
 import { api, dateLabel, localDate, Modal, money, type Trip, type TripData } from './shared'
 import { matchesSearch } from './search'
+import './form-fields.css'
 
 export function tripStatus(trip: Trip) {
   const today = localDate()
@@ -105,7 +106,7 @@ export function BudgetEditor({ data, close, saved }: { data: TripData; close: ()
     }
   }
   return (
-    <Modal title="Reisebudget ändern" onClose={() => { if (!busy) close() }}>
+    <Modal title="Reisebudget ändern" onClose={close} busy={busy}>
       <form onSubmit={submit}>
         <label className="field">
           Gesamtbudget ({trip.currency})
@@ -141,8 +142,25 @@ export function TripEditor({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
-  const [start, setStart] = useState(trip?.start_date || '')
-  const currencyCodes = Array.from(
+  const [draft, setDraft] = useState({
+    name: trip?.name ?? '',
+    region: trip?.region ?? '',
+    description: trip?.description ?? '',
+    start: trip?.start_date ?? '',
+    end: trip?.end_date ?? '',
+    budget: String(trip?.budget ?? 0),
+    currency: trip?.currency || 'EUR',
+  })
+  const days = (Date.parse(draft.end) - Date.parse(draft.start)) / 86_400_000 + 1
+  function field(name: keyof typeof draft) {
+    return {
+      name,
+      value: draft[name],
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+        setDraft({ ...draft, [name]: event.target.value }),
+    }
+  }
+  const [currencyCodes] = useState(() => Array.from(
     new Set([
       trip?.currency || 'EUR',
       'EUR',
@@ -161,22 +179,25 @@ export function TripEditor({
       'AUD',
       ...Intl.supportedValuesOf('currency'),
     ]),
-  )
+  ))
+  function showDeleteConfirmation(visible: boolean) {
+    setError('')
+    setDeleting(visible)
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    const form = new FormData(event.currentTarget)
     setBusy(true)
     setError('')
     try {
       const payload = {
-        name: String(form.get('name')).trim(),
-        region: String(form.get('region')).trim(),
-        description: String(form.get('description') ?? ''),
-        start_date: start || null,
-        end_date: form.get('end') || null,
-        budget: Number(form.get('budget')),
-        currency: form.get('currency'),
+        name: draft.name.trim(),
+        region: draft.region.trim(),
+        description: draft.description,
+        start_date: draft.start || null,
+        end_date: draft.end || null,
+        budget: Number(draft.budget),
+        currency: draft.currency,
       }
       const result = await api<Trip>(
         trip ? '/api/trips/' + trip.id : '/api/trips',
@@ -206,20 +227,19 @@ export function TripEditor({
   return (
     <Modal
       title={deleting ? 'Reise löschen?' : trip ? 'Reise bearbeiten' : 'Neue Reise'}
-      onClose={() => {
-        if (!busy) close()
-      }}
+      onClose={deleting ? () => showDeleteConfirmation(false) : close}
+      busy={busy}
     >
       {deleting ? (
         <>
-          <p>„{trip?.name}“ und alle zugehörigen Stopps, Vorräte und Buchungen werden dauerhaft gelöscht.</p>
+          <p>„{trip?.name}“ wird mit allen Orten, Notizen, Tagebucheinträgen, Medien und Buchungen dauerhaft gelöscht.</p>
           {error && (
             <p role="alert" className="error">
               {error}
             </p>
           )}
           <div className="actions">
-            <button className="btn btn-secondary" disabled={busy} onClick={() => setDeleting(false)}>
+            <button className="btn btn-secondary" disabled={busy} onClick={() => showDeleteConfirmation(false)}>
               Abbrechen
             </button>
             <button className="btn btn-danger" disabled={busy} onClick={remove}>
@@ -233,48 +253,53 @@ export function TripEditor({
             <label className="field wide">
               Reisename
               <input
-                name="name"
+                {...field('name')}
                 required
+                pattern=".*\S.*"
                 maxLength={160}
-                defaultValue={trip?.name}
                 placeholder="z. B. Mit dem Camper nach Schweden"
               />
             </label>
             <label className="field wide">
               Region oder Reiseziel
-              <input name="region" defaultValue={trip?.region} placeholder="z. B. Südschweden" />
+              <input {...field('region')} maxLength={500} placeholder="z. B. Südschweden" />
             </label>
-            <label className="field">
-              Beginn
-              <input name="start" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-            </label>
-            <label className="field">
-              Ende
-              <input name="end" type="date" min={start || undefined} defaultValue={trip?.end_date || ''} />
-            </label>
-            <label className="field">
-              Reisebudget
-              <input
-                name="budget"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="0.01"
-                required
-                defaultValue={trip?.budget ?? 0}
-              />
-            </label>
-            <label className="field">
-              Basiswährung
-              <select name="currency" defaultValue={trip?.currency || 'EUR'}>
-                {currencyCodes.map((code) => (
-                  <option key={code}>{code}</option>
-                ))}
-              </select>
-            </label>
+            <div className="rr-field-pair rr-trip-period wide">
+              <label className="field">
+                Beginn
+                <input {...field('start')} type="date" />
+              </label>
+              <label className="field">
+                Ende
+                <input {...field('end')} type="date" min={draft.start || undefined} />
+              </label>
+            </div>
+            <div className="rr-amount-pair wide">
+              <label className="field">
+                Reisebudget
+                <input {...field('budget')} type="number" inputMode="decimal" min="0" step="0.01"
+                  required onFocus={event => event.target.select()} />
+              </label>
+              <label className="field">
+                Basiswährung
+                <select {...field('currency')}>
+                  {currencyCodes.map((code) => (
+                    <option key={code}>{code}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p className="rr-field-note wide" role="status">
+              {days > 0 ? (
+                <>
+                  {days === 1 ? '1 Reisetag' : days + ' Reisetage'}
+                  {Number(draft.budget) > 0 && ' · ' + money(Number(draft.budget) / days, draft.currency) + ' pro Tag'}
+                </>
+              ) : draft.start && draft.end ? 'Das Ende liegt vor dem Beginn.' : 'Du kannst den Reisezeitraum offen lassen.'}
+            </p>
             <label className="field wide">
               Notizen
-              <textarea name="description" rows={2} placeholder="Markdown möglich" defaultValue={trip?.description} />
+              <textarea {...field('description')} maxLength={16000} rows={2} placeholder="Optional · Markdown möglich" />
             </label>
           </div>
           {error && (
@@ -288,7 +313,7 @@ export function TripEditor({
                 type="button"
                 className="btn text-danger push-left"
                 disabled={busy}
-                onClick={() => setDeleting(true)}
+                onClick={() => showDeleteConfirmation(true)}
               >
                 <Trash2 size={16} />
                 Löschen

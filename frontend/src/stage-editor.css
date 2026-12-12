@@ -1,0 +1,147 @@
+.rr-stage-head,
+.rr-variant-head,
+.rr-stage-position,
+.rr-stage-add,
+.rr-stage-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.rr-stage-head {
+  background: #eaf0e7;
+  padding-right: 4px;
+  gap: 0;
+  color: #304c38;
+}
+.rr-stage-head h2,
+.rr-stage-position span,
+.rr-variant-head strong,
+.rr-variant-head .rr-active-variant {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rr-stage-head .rr-stage-heading {
+  background: transparent;
+  padding: 11px 6px 11px 9px;
+  font-size: 1rem;
+  gap: 6px;
+}
+.rr-stage-head .rr-stage-heading:focus-visible {
+  outline-offset: -3px;
+}
+.rr-stage-head .btn-icon:hover,
+.rr-stage-head .quick-actions-trigger:hover,
+.rr-stage-head .rr-stage-heading:hover {
+  background: #dae8d9;
+}
+.rr-stage-block .btn-icon,
+.rr-stage-head .quick-actions-trigger {
+  flex: none;
+  color: var(--green);
+}
+.rr-stage-position {
+  font-size: .82rem;
+  background: #f5f8f2;
+  padding: 2px 6px 2px 13px;
+  color: var(--green);
+}
+.rr-variant-head {
+  align-items: end;
+}
+.rr-variant-head strong {
+  align-self: center;
+  font-size: .9rem;
+}
+.rr-variant-head .rr-active-variant {
+  gap: 4px;
+}
+.rr-variant-head .rr-active-variant select {
+  flex: 1 1 9rem;
+  min-height: 34px;
+}
+.rr-stage-add {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+.rr-stage-add .rr-text-action,
+.rr-variant-head .rr-text-action {
+  min-height: 34px;
+  gap: 4px;
+}
+.rr-stage-block .rr-alternatives summary {
+  font-weight: 600;
+  color: var(--green);
+}
+.rr-stage-block .rr-alternative {
+  padding: 8px 0;
+}
+.rr-alternative + .rr-alternative {
+  border-top: 1px solid var(--route-border);
+}
+.rr-stage-editor {
+  scroll-margin-block: 8px;
+  background: #f5f8f2;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  border-bottom: 1px solid var(--route-border);
+}
+.rr-itinerary-scroll > .rr-stage-editor {
+  border: 1px solid #b7cfbb;
+  border-radius: 12px;
+  margin-bottom: 14px;
+}
+.rr-stage-editor form {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rr-stage-editor h3 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--forest);
+  font-size: .97rem;
+}
+.rr-stage-editor p {
+  font-size: .84rem;
+  line-height: 1.45;
+}
+.rr-stage-editor p:not(.rr-error) {
+  color: #506451;
+}
+.rr-stage-editor-actions {
+  justify-content: end;
+  flex-wrap: wrap;
+}
+.rr-stage-editor-actions .btn {
+  padding-inline: 9px;
+  font-size: .82rem;
+  gap: 4px;
+}
+.rr-stage-editor-actions .btn-icon.text-danger {
+  color: #9b382b;
+  margin-right: auto;
+}
+.rr-stage-editor-actions .btn-icon:hover {
+  background: #f9eae8;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .rr-stage-block .btn-icon,
+  .rr-stage-head .quick-actions-trigger {
+    width: 44px;
+    height: 44px;
+  }
+  .rr-stage-editor-actions .btn,
+  .rr-stage-editor :is(input,textarea),
+  .rr-variant-head .rr-active-variant select,
+  .rr-stage-block .rr-text-action,
+  .rr-stage-block .rr-alt-stop {
+    min-height: 44px;
+  }
+  .rr-stage-editor :is(input,textarea) {
+    font-size: 1rem;
+  }
+}

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
 import { BookOpen } from 'lucide-react'
-import { topicPath, type NotebookKind, type NotebookLink, type NotebookTarget } from './NotebookTypes'
+import { topicPath, type NotebookKind, type NotebookLink, type NotebookSource, type NotebookTarget } from './NotebookTypes'
 import type { TripData } from './shared'
 
 export const kindLabels: Record<NotebookKind, string> = {
@@ -89,7 +89,8 @@ export const NotebookNavigation = createContext<{
   index: Map<string, NamedTarget>
   target: NotebookTarget | null
   open: (target: NotebookTarget) => void
-}>({ data: null, index: new Map(), target: null, open: () => {} })
+  createLinkedPlace: (source: NotebookSource) => void
+}>({ data: null, index: new Map(), target: null, open: () => {}, createLinkedPlace: () => {} })
 
 export const useNotebookNavigation = () => useContext(NotebookNavigation)
 
@@ -100,7 +101,7 @@ export function NotebookBacklinks({ target }: { target: NotebookTarget }) {
   useEffect(() => {
     if (!active) return
     const row = anchor.current?.closest<HTMLElement>(
-      '.rr-m-row, .rr-m-shopping-row, .purchase-row, .journal-note, .rr-stage-admin-row',
+      '.rr-m-row, .rr-m-shopping-row, .purchase-row, .journal-note, .rr-stage-block',
     )
     if (!row) return
     row.classList.add('notebook-focused')

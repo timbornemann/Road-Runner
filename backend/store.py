@@ -124,6 +124,8 @@ def unpack(row):
         result["trip_id"] = row["trip_id"]
     if "collection" in row.keys() and row["collection"] == "stops" and SCHEMA_VERSION >= 5:
         result.setdefault("place_id", result["id"])
+    if "collection" in row.keys() and row["collection"] == "purchases":
+        result.setdefault("links", [])
     return result
 
 

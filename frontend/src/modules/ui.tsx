@@ -1,7 +1,7 @@
 import { NotebookBacklinks } from '../NotebookNavigation'
 import Markdown from '../Markdown'
 import type { NotebookTarget } from '../NotebookTypes'
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowDownLeft,
   Check,
@@ -9,10 +9,9 @@ import {
   CircleHelp,
   LoaderCircle,
   Plus,
-  X,
   type LucideIcon,
 } from 'lucide-react'
-import { dateLabel } from '../shared'
+import { dateLabel, Modal as Dialog } from '../shared'
 export { localDate as dayNow, money as moneyLabel } from '../shared'
 
 export const todayLabel = (date?: string | null) => date ? dateLabel(date) : 'Ohne Datum'
@@ -253,31 +252,9 @@ export function Modal({
   save?: string
   danger?: boolean
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const errorMessage = useRef<HTMLParagraphElement>(null)
   const active = useRef(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  useLayoutEffect(() => {
-    const el = ref.current
-    const workspace = el?.closest('.module-workspace')
-    const opener = document.activeElement
-    el?.showModal()
-    return () => {
-      el?.close()
-      // Paying or deleting an entry can remove the button that opened the dialog.
-      queueMicrotask(() => {
-        if (!workspace?.isConnected || document.activeElement !== document.body) return
-        const next = opener instanceof HTMLElement && opener.isConnected && opener !== document.body
-          ? opener
-          : workspace.querySelector<HTMLElement>('.rr-m-header button')
-        next?.focus({ preventScroll: true })
-      })
-    }
-  }, [])
-  useEffect(() => {
-    if (error) errorMessage.current?.scrollIntoView({ block: 'nearest' })
-  }, [error])
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (active.current) return
@@ -294,37 +271,17 @@ export function Modal({
     }
   }
   return (
-    <dialog
-      ref={ref}
-      className="rr-m-dialog"
-      aria-label={title}
-      onCancel={(e) => {
-        e.preventDefault()
-        if (!busy) onClose()
-      }}
-    >
+    <Dialog className="rr-m-dialog" title={title} onClose={onClose} busy={busy}>
       <form onSubmit={submit}>
-        <header>
-          <h2>{title}</h2>
-          <button
-            type="button"
-            className="rr-m-icon-btn"
-            aria-label="Schließen"
-            disabled={busy}
-            onClick={onClose}
-          >
-            <X size={20} />
-          </button>
-        </header>
         <div className="rr-m-formbody">
           {children}
           {error && (
-            <p ref={errorMessage} className="rr-m-error" role="alert">
+            <p className="rr-m-error" role="alert">
               {error}
             </p>
           )}
         </div>
-        <footer>
+        <footer className="actions">
           <button type="button" className="rr-m-button secondary" onClick={onClose} disabled={busy}>
             Abbrechen
           </button>
@@ -338,6 +295,6 @@ export function Modal({
           </button>
         </footer>
       </form>
-    </dialog>
+    </Dialog>
   )
 }

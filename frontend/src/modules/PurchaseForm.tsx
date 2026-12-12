@@ -3,12 +3,14 @@ import { TagEditor, tripTags } from '../Tags'
 import { Field, Modal, dayNow, qty } from './ui'
 import { useTrip, type Purchase } from './context'
 import { MoneyFields, paymentBody, paymentValue } from './money'
+import { ProductLinkEditor } from './ProductLinks'
 
 export interface PurchaseDraft {
   title: string
   count: string
   price: string
   tags: string[]
+  links?: Purchase['links']
 }
 
 export function PurchaseForm({
@@ -28,6 +30,7 @@ export function PurchaseForm({
   const [count, setCount] = useState(draft?.count ?? String(item?.quantity ?? 1))
   const [unit, setUnit] = useState(item?.unit || 'Stk.')
   const [tags, setTags] = useState(item?.tags ?? draft?.tags ?? [])
+  const [links, setLinks] = useState(item?.links ?? draft?.links ?? [])
   const [notes, setNotes] = useState(item?.notes || '')
   const [done, setDone] = useState(!!item?.done)
   const [paid, setPaid] = useState(!!item?.paid)
@@ -51,6 +54,7 @@ export function PurchaseForm({
         unit,
         notes,
         tags,
+        links,
         done,
         paid,
         estimated_cost: cost.amount,
@@ -104,6 +108,7 @@ export function PurchaseForm({
         <div className="rr-m-tag-field">
           <TagEditor value={tags} onChange={setTags} suggestions={tripTags(data)} />
         </div>
+        <ProductLinkEditor value={links} onChange={setLinks} />
         <Field full label="Notizen">
           <textarea rows={2} placeholder="Markdown möglich" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Field>

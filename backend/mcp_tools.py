@@ -162,7 +162,8 @@ def read_trip_section(trip_id: PositiveId, section: Section, offset: Offset = 0,
                       tag: str | None = None, date: dt.date | None = None) -> dict[str, Any]:
     """Page through one trip section. itinerary is the chosen route in travel order with flexible and dated
     stops. stops includes every alternative and saved place in position order. wishlist contains saved places.
-    stages includes variant IDs, notes and the active choice. Filter tagged records by exact tag or dated
+    stages includes variant IDs, notes and the active choice. purchases includes product and alternative
+    links with url and label. Filter tagged records by exact tag or dated
     records by their stored day. Journal pages include text previews, place IDs and attachment metadata.
     Follow next_offset until null to read all matches, including when large records shorten a page."""
     if tag is not None and section in ("stages", "journal"):

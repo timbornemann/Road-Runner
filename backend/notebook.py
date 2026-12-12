@@ -311,7 +311,12 @@ def create_target(tid: int, body: LinkedTargetCreate):
     with store.session(True) as con:
         kind = body.target_type
         if kind == "place":
-            record = places.save_place(con, tid, body.fields)[0]
+            record, created = places.save_place(con, tid, body.fields)
+            if not created:
+                # The editor may upload a photo immediately after creating the place.
+                # Never return a concurrent writer's existing place as the upload target.
+                raise HTTPException(409, "Dieser Ort wurde bereits gespeichert. Aktualisiere die Seite und "
+                                         "verknüpfe den vorhandenen Ort im Planungsheft.")
             kind = "stop"
         else:
             record = store.upsert(con, tid, RECORD_GROUPS[kind], body.fields)

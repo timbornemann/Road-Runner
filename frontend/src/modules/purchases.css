@@ -103,6 +103,9 @@
 .purchase-add h2 svg {
   color: var(--green);
 }
+.purchase-add:has(.product-link-row) {
+  position: static;
+}
 .purchase-add fieldset {
   margin: 0;
   padding: 0;
@@ -361,11 +364,51 @@
 }
 .purchase-detail-head > div {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   gap: 4px 18px;
 }
-.purchase-detail-head button {
+.purchase-detail-head button.danger {
   color: #974239;
+}
+.purchase-link-count {
+  margin-left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--green);
+  vertical-align: middle;
+}
+.purchase-links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.purchase-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--mod-line);
+  background: var(--paper);
+  border-radius: 9px;
+  color: var(--green);
+  text-decoration: none;
+  font-size: .9rem;
+  font-weight: 600;
+}
+.purchase-links a:hover {
+  border-color: var(--green);
+}
+.purchase-links svg {
+  flex-shrink: 0;
+}
+.purchase-links small {
+  display: block;
+  color: var(--mod-muted);
+  font-weight: normal;
 }
 .purchase-confirm-name {
   overflow-wrap: anywhere;
