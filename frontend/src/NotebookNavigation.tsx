@@ -106,6 +106,7 @@ export function NotebookBacklinks({ target }: { target: NotebookTarget }) {
     row.classList.add('notebook-focused')
     row.tabIndex = -1
     const frame = requestAnimationFrame(() => {
+      if (document.activeElement?.matches('input, textarea, select, [contenteditable=true]')) return
       row.focus({ preventScroll: true })
       row.scrollIntoView({ block: 'nearest' })
     })

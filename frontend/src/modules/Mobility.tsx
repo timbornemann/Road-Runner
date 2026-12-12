@@ -1,32 +1,24 @@
 import { useState } from 'react'
-import { TagChips, TagEditor, tripTags } from '../Tags'
+import { TagEditor, tripTags, useTagView } from '../Tags'
+import ListSearch, { matchesSearch } from './ListSearch'
+import { LedgerFilter, LedgerLink, LedgerRow, LedgerSummary } from './Ledger'
 import TaggedList from './TaggedList'
 import {
   CarFront,
-  Check,
+  Plus,
+  X,
   CircleParking,
-  Droplet,
   Fuel,
   Gauge,
-  MapPin,
-  Pencil,
   Ship,
   Ticket,
   TrainFront,
-  Trash2,
-  Wallet,
   type LucideIcon,
 } from 'lucide-react'
 import {
-  Card,
   Field,
-  Header,
-  IconButton,
-  Metric,
   Modal,
-  Row,
   Select,
-  Status,
   Tabs,
   dayNow,
   kindNames,
@@ -51,10 +43,10 @@ function timeLabel(date?: string | null) {
   const [d, t] = date.split('T')
   return `${todayLabel(d)}${t ? `, ${t.slice(0, 5)} Uhr` : ''}`
 }
-function RideForm({ item, fuel, onClose }: { item?: Ride; fuel?: boolean; onClose: () => void }) {
+function RideForm({ item, initialKind = 'ferry', onClose }: { item?: Ride; initialKind?: string; onClose: () => void }) {
   const { data, save } = useTrip()
   const e = data.expenses.find((e) => e.id === item?.expense_id)
-  const [kind, setKind] = useState<string>(item?.kind || (fuel ? 'fuel' : 'ferry'))
+  const [kind, setKind] = useState<string>(item?.kind || initialKind)
   const [title, setTitle] = useState(item?.title || '')
   const [date, setDate] = useState(item?.date || dayNow())
   const [origin, setOrigin] = useState(item?.origin || '')
@@ -66,8 +58,9 @@ function RideForm({ item, fuel, onClose }: { item?: Ride; fuel?: boolean; onClos
   const [stop, setStop] = useState(String(item?.stop_id ?? ''))
   const [tags, setTags] = useState(item?.tags ?? [])
   const [notes, setNotes] = useState(item?.notes || '')
-  const [done, setDone] = useState(item ? !!item.done : !!fuel)
-  const [paid, setPaid] = useState(item ? !!item.paid : !!fuel)
+  const immediate = ['fuel', 'toll', 'parking'].includes(initialKind)
+  const [done, setDone] = useState(item ? !!item.done : immediate)
+  const [paid, setPaid] = useState(item ? !!item.paid : immediate)
   const [amount, setAmount] = useState(
     paymentValue(
       data.trip.currency,
@@ -115,7 +108,7 @@ function RideForm({ item, fuel, onClose }: { item?: Ride; fuel?: boolean; onClos
   return (
     <Modal
       title={
-        item ? 'Mobilitätseintrag bearbeiten' : fuel ? 'Tankstopp erfassen' : 'Mobilitätseintrag hinzufügen'
+        item ? 'Mobilitätseintrag bearbeiten' : kind === 'fuel' ? 'Tankstopp erfassen' : 'Mobilitätseintrag hinzufügen'
       }
       onClose={onClose}
       onSubmit={submit}
@@ -200,6 +193,13 @@ function RideForm({ item, fuel, onClose }: { item?: Ride; fuel?: boolean; onClos
             </Field>
           </>
         )}
+        <MoneyFields
+          label={paid ? 'Gezahlter Betrag' : 'Geplante Kosten'}
+          optional={!paid}
+          base={data.trip.currency}
+          value={amount}
+          onChange={setAmount}
+        />
         {data.places.length > 0 && (
           <Field full label="Zugehöriger Stopp">
             <Select value={stop} onChange={setStop}>
@@ -212,13 +212,6 @@ function RideForm({ item, fuel, onClose }: { item?: Ride; fuel?: boolean; onClos
             </Select>
           </Field>
         )}
-        <MoneyFields
-          label={paid ? 'Gezahlter Betrag' : 'Geplante Kosten'}
-          optional={!paid}
-          base={data.trip.currency}
-          value={amount}
-          onChange={setAmount}
-        />
         <div className="rr-m-tag-field">
           <TagEditor value={tags} onChange={setTags} suggestions={tripTags(data)} />
         </div>
@@ -240,128 +233,136 @@ function RideForm({ item, fuel, onClose }: { item?: Ride; fuel?: boolean; onClos
 
 export default function Mobility({ startFuel, onHandled }: { startFuel: boolean; onHandled: () => void }) {
   const { data, save } = useTrip()
-  const [filter, setFilter] = useState<'all' | 'fuel' | 'trips'>('all')
-  const [editor, setEditor] = useState<{ item?: Ride; fuel?: boolean } | null>(null)
+  const [filter, setFilter] = useState<'all' | 'open' | 'done'>('all')
+  const [kind, setKind] = useState('')
+  const [query, setQuery] = useState('')
+  const [editor, setEditor] = useState<{ item?: Ride; initialKind?: string } | null>(null)
   const [remove, setRemove] = useState<Ride | null>(null)
   const [finish, setFinish] = useState<Ride | null>(null)
-  const fuel = data.mobility.filter((r) => r.kind === 'fuel')
-  const total = data.expenses
-    .filter((e) => e.source_type === 'mobility' && e.status === 'paid')
-    .reduce((n, e) => n + e.base_amount, 0)
+  const base = data.trip.currency
+  const expenses = new Map(data.expenses.map(e => [e.id, e]))
+  const places = new Map(data.places.map(place => [place.id, place.title]))
+  const totals = { paid: 0, planned: 0 }
+  let litres = 0
+  let fuelCost = 0
+  let paidLitres = 0
+  const fuel = data.mobility.filter(r => r.kind === 'fuel' && r.done)
+  for (const r of data.mobility) {
+    const e = r.expense_id && expenses.get(r.expense_id)
+    if (e) totals[e.status] += e.base_amount
+    if (r.kind === 'fuel' && r.done && r.quantity) {
+      litres += r.quantity
+      if (e && e.status === 'paid') {
+        paidLitres += r.quantity
+        fuelCost += e.base_amount
+      }
+    }
+  }
   const visible = data.mobility
-    .filter((r) => filter === 'all' || (filter === 'fuel' ? r.kind === 'fuel' : r.kind !== 'fuel'))
-    .slice()
-    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id - a.id)
+    .filter(r => (!kind || r.kind === kind) && (filter === 'all' || r.done === (filter === 'done')))
+    .sort((a, b) => {
+      if (a.done !== b.done) return a.done ? 1 : -1
+      const time = (a.departure || a.date || '9999').localeCompare(b.departure || b.date || '9999')
+      return (a.done ? -time : time) || b.id - a.id
+    })
+  const results = visible.filter(r => matchesSearch(query, r.title, kinds[r.kind], r.notes, r.date, todayLabel(r.date),
+    r.origin, r.destination, r.departure, r.arrival, places.get(r.stop_id ?? 0), ...r.tags))
+  const view = useTagView(results, data.mobility)
+  const filtered = Boolean(query.trim() || kind || filter !== 'all' || view.active)
   const close = () => {
     setEditor(null)
     if (startFuel) onHandled()
   }
   return (
-    <div className="rr-module">
-      <Header
-        title="Auto & Verkehr"
-        description="Tankstopps, Überfahrten und weitere Wege deiner Reise."
-        action="Eintrag hinzufügen"
-        onAction={() => setEditor({})}
-      />
-      <div className="rr-m-metrics">
-        <Metric icon={Fuel} label="Tankstopps" value={String(fuel.length)} />
-        <Metric
-          icon={Droplet}
-          label="Getankte Menge"
-          value={`${qty(fuel.reduce((n, r) => n + (r.quantity || 0), 0))} l`}
-        />
-        <Metric icon={Wallet} label="Bereits bezahlt" value={moneyLabel(total, data.trip.currency)} />
-      </div>
-      <Card
-        title="Fahrtenbuch"
-        action={
-          <Tabs
-            value={filter}
-            onChange={setFilter}
-            tabs={[
-              { value: 'all', label: 'Alle' },
-              { value: 'fuel', label: 'Tankbuch' },
-              { value: 'trips', label: 'Fahrten & Kosten' },
-            ]}
-          />
-        }
-      >
-        <TaggedList
-          items={visible}
-          emptyIcon={Gauge}
-          emptyText="Hier findest du deine erfassten Fahrten, Tankstopps und Verkehrskosten."
-        >
-          {(r) => {
-            const e = data.expenses.find((v) => v.id === r.expense_id)
+    <div className="rr-module ledger">
+      <header className="rr-m-header">
+        <h1>Auto &amp; Verkehr</h1>
+        <div className="ledger-buttons">
+          <button type="button" className="rr-m-button secondary" aria-label="Eintrag hinzufügen"
+            onClick={() => setEditor({ initialKind: kind || 'ferry' })}>
+            <Plus size={18} /> Eintrag
+          </button>
+          <button type="button" className="rr-m-button primary" onClick={() => setEditor({ initialKind: 'fuel' })}>
+            <Fuel size={18} /> Tanken
+          </button>
+        </div>
+      </header>
+      <LedgerSummary label="Verkehrskosten" value={moneyLabel(totals.paid + totals.planned, base)}>
+        <section className="ledger-box">
+          <h2>Verkehrskosten</h2>
+          <dl className="ledger-stats">
+            <div><dt><i className="ledger-dot paid" />Bereits bezahlt</dt><dd>{moneyLabel(totals.paid, base)}</dd></div>
+            <div><dt><i className="ledger-dot" />Noch geplant</dt><dd>{moneyLabel(totals.planned, base)}</dd></div>
+          </dl>
+        </section>
+        <section className="ledger-box ledger-tank">
+          <div className="ledger-heading">
+            <h2>Tankbuch</h2>
+            <button type="button" className="ledger-link" aria-pressed={kind === 'fuel'}
+              onClick={() => { setKind(kind === 'fuel' ? '' : 'fuel'); setFilter('all'); setQuery(''); view.resetTag() }}>
+              {kind === 'fuel' ? 'Alle Arten' : 'Nur Tankstopps'}
+            </button>
+          </div>
+          <dl className="ledger-stats">
+            <div><dt>{fuel.length === 1 ? '1 Tankstopp' : fuel.length + ' Tankstopps'}</dt><dd>{qty(litres)} l</dd></div>
+            {paidLitres > 0 && <div><dt>Ø bezahlt pro Liter</dt><dd>{moneyLabel(fuelCost / paidLitres, base)}</dd></div>}
+          </dl>
+        </section>
+      </LedgerSummary>
+      <section className="rr-m-card ledger-list" aria-label="Fahrtenbuch">
+        <div className="ledger-toolbar">
+          <ListSearch items={visible.filter(view.matchesTag)} query={query} onQueryChange={setQuery} label="Fahrtenbuch durchsuchen"
+            placeholder="Fahrt, Ort, Tag oder Notiz" title={item => item.title} />
+          <LedgerFilter label="Alle Arten" options={kinds} value={kind} onChange={setKind} />
+        </div>
+        <div className="ledger-filters">
+          <Tabs value={filter} onChange={setFilter} tabs={[
+            { value: 'all', label: 'Alle' },
+            { value: 'open', label: 'Offen' },
+            { value: 'done', label: 'Erledigt' },
+          ]} />
+          {filtered && (
+            <button className="ledger-link" type="button"
+              onClick={() => { setKind(''); setQuery(''); setFilter('all'); view.resetTag() }}>
+              <X size={14} /> Zurücksetzen
+            </button>
+          )}
+        </div>
+        <TaggedList view={view} query={query}
+          emptyIcon={Gauge} emptyText={filtered ? 'Keine passenden Einträge gefunden.' :
+            'Hier erscheinen deine Fahrten, Tankstopps und Verkehrskosten.'}>
+          {r => {
+            const e = r.expense_id ? expenses.get(r.expense_id) : undefined
+            const route = [r.origin, r.destination].filter(Boolean).join(' → ')
             const details = [
-              kinds[r.kind],
-              todayLabel(r.date),
-              r.kind === 'fuel' && r.quantity != null ? `${qty(r.quantity)} l` : '',
-              r.kind === 'fuel' && r.odometer != null ? `${qty(r.odometer)} km` : '',
-            ].filter(Boolean)
+              r.departure ? timeLabel(r.departure) : todayLabel(r.date),
+              route || (r.kind === 'fuel' && r.quantity ? qty(r.quantity) + ' l' : kinds[r.kind]),
+            ]
             return (
-              <Row
-                key={r.id}
-                target={{kind: 'mobility', id: r.id}}
-                icon={icons[r.kind] ?? CarFront}
-                title={r.title}
-                notes={r.notes}
-                sub={details.join(' · ')}
-                amount={e ? moneyLabel(e.base_amount, data.trip.currency) : undefined}
-                detail={
-                  e?.currency && e.currency !== data.trip.currency
-                    ? moneyLabel(e.amount, e.currency)
-                    : undefined
-                }
-                actions={
-                  <>
-                    {!r.done && (
-                      <IconButton
-                        icon={Check}
-                        label={`${r.title} als erledigt markieren`}
-                        caption="Abhaken"
-                        onClick={() => setFinish(r)}
-                      />
-                    )}
-                    <IconButton
-                      icon={Pencil}
-                      label={`${r.title} bearbeiten`}
-                      onClick={() => setEditor({ item: r })}
-                    />
-                    <IconButton
-                      icon={Trash2}
-                      label={`${r.title} löschen`}
-                      onClick={() => setRemove(r)}
-                      danger
-                    />
-                  </>
-                }
-              >
-                {(r.origin || r.destination) && (
-                  <small className="rr-m-journey">
-                    <MapPin size={13} />
-                    {[r.origin, r.destination].filter(Boolean).join(' → ')}
-                  </small>
-                )}
-                {(r.departure || r.arrival) && (
-                  <small>{[timeLabel(r.departure), timeLabel(r.arrival)].filter(Boolean).join(' – ')}</small>
-                )}
-                <Status done={!!r.done} label={r.done ? 'Erledigt' : 'Offen'} />
-                {e && (
-                  <span className="rr-m-inline-note">
-                    {e.status === 'paid' ? 'Bezahlt' : 'Zahlung geplant'}
-                  </span>
-                )}
-                <TagChips tags={r.tags} />
-              </Row>
+              <LedgerRow key={r.id} item={r} kind="mobility" icon={icons[r.kind] ?? CarFront}
+                subtitle={details.join(' · ')} amount={e ? moneyLabel(e.base_amount, base) : undefined}
+                status={e ? (e.status === 'paid' ? 'Bezahlt' : 'Geplant') : (r.done ? 'Erledigt' : 'Offen')}
+                paid={e ? e.status === 'paid' : r.done}
+                action={!r.done ? {
+                  label: 'als erledigt markieren', caption: 'Abhaken', onClick: () => setFinish(r),
+                } : undefined}
+                onEdit={() => setEditor({ item: r })} onRemove={() => setRemove(r)}>
+                <p>{kinds[r.kind]} · {r.done ? 'Erledigt' : 'Offen'}</p>
+                {r.arrival && <p>Ankunft {timeLabel(r.arrival)}</p>}
+                {r.odometer != null && <p>Kilometerstand {qty(r.odometer)} km</p>}
+                {r.kind === 'fuel' && r.quantity && e && <p>{moneyLabel(e.amount / r.quantity, e.currency)} pro Liter</p>}
+                {r.stop_id && <LedgerLink kind="stop" id={r.stop_id}>{places.get(r.stop_id) ?? 'Ort öffnen'}</LedgerLink>}
+                {e && <LedgerLink kind="expense" id={e.id}>
+                  {e.currency !== base && moneyLabel(e.amount, e.currency) + ' · '}Buchung öffnen
+                </LedgerLink>}
+              </LedgerRow>
             )
           }}
         </TaggedList>
-      </Card>
+      </section>
       {(editor || startFuel) && (
-        <RideForm item={editor?.item} fuel={startFuel || editor?.fuel} onClose={close} />
-      )}{' '}
+        <RideForm item={editor?.item} initialKind={startFuel ? 'fuel' : editor?.initialKind} onClose={close} />
+      )}
       {finish && (
         <Modal
           title="Eintrag abhaken"
@@ -386,7 +387,7 @@ export default function Mobility({ startFuel, onHandled }: { startFuel: boolean;
             setRemove(null)
           }}
         >
-          <p>„{remove.title}“ mit der zugehörigen Buchung entfernen?</p>
+          <p>„{remove.title}“ {remove.expense_id ? 'mit der zugehörigen Buchung ' : ''}entfernen?</p>
         </Modal>
       )}
     </div>

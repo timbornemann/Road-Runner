@@ -1,30 +1,19 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Search, ShoppingBag, Tag, X } from 'lucide-react'
-import type { Purchase } from './context'
-import './purchase-search.css'
+import { Search, Tag, X } from 'lucide-react'
+import { searchKey } from '../search'
+export { matchesSearch } from '../search'
+import './list-search.css'
 
-interface Props {
-  items: Purchase[]
+interface Props<T> {
+  items: T[]
+  title: (item: T) => string
+  label: string
+  placeholder: string
   query: string
   onQueryChange: (value: string) => void
 }
 
-function searchKey(value: string) {
-  return value.trim().normalize('NFC').toLocaleLowerCase('de')
-    .replaceAll('ß', 'ss').replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue')
-}
-
-export function filterPurchases(items: Purchase[], query: string) {
-  const key = searchKey(query)
-  if (!key) return items
-  const words = key.split(/\s+/)
-  return items.filter(item => {
-    const text = searchKey([item.title, ...item.tags, item.notes].join(' '))
-    return words.every(word => text.includes(word))
-  })
-}
-
-function suggestionsFor(items: Purchase[], query: string) {
+function suggestionsFor<T extends { tags?: string[] }>(items: T[], query: string, title: (item: T) => string) {
   const key = searchKey(query)
   if (!key) return []
   const words = key.split(/\s+/)
@@ -32,26 +21,28 @@ function suggestionsFor(items: Purchase[], query: string) {
 
   function offer(label: string, tag: boolean) {
     const candidate = searchKey(label)
-    if (suggestions.has(candidate) || !words.every(word => candidate.includes(word))) return
+    if (!candidate || suggestions.has(candidate) || !words.every(word => candidate.includes(word))) return
     const rank = candidate.startsWith(key) ? 0 : candidate.includes(key) ? 1 : 2
     suggestions.set(candidate, { label, tag, rank })
   }
 
-  for (const item of items) offer(item.title, false)
+  for (const item of items) offer(title(item), false)
   for (const item of items) {
-    for (const tag of item.tags) offer(tag, true)
+    for (const tag of item.tags ?? []) offer(tag, true)
   }
   return [...suggestions.values()]
     .sort((a, b) => a.rank - b.rank || a.label.localeCompare(b.label, 'de'))
     .slice(0, 6)
 }
 
-export default function PurchaseSearch({ items, query, onQueryChange }: Props) {
+export default function ListSearch<T extends { tags?: string[] }>({
+  items, query, onQueryChange, title, label, placeholder,
+}: Props<T>) {
   const input = useRef<HTMLInputElement>(null)
   const listId = useId()
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
-  const suggestions = useMemo(() => suggestionsFor(items, query), [items, query])
+  const suggestions = useMemo(() => suggestionsFor(items, query, title), [items, query, title])
   const expanded = open && suggestions.length > 0
   const selected = expanded ? suggestions[active] : undefined
 
@@ -95,13 +86,13 @@ export default function PurchaseSearch({ items, query, onQueryChange }: Props) {
   }
 
   return (
-    <div className="purchase-search">
+    <div className="list-search">
       <Search size={18} aria-hidden="true" />
       <input
         ref={input}
         role="combobox"
-        aria-label="Anschaffungen durchsuchen"
-        placeholder="Artikel, Tags oder Notizen"
+        aria-label={label}
+        placeholder={placeholder}
         autoComplete="off"
         enterKeyHint="search"
         aria-autocomplete="list"
@@ -125,9 +116,9 @@ export default function PurchaseSearch({ items, query, onQueryChange }: Props) {
         </button>
       )}
       {expanded && (
-        <ul className="purchase-suggestions" id={listId} role="listbox" aria-label="Suchvorschläge">
+        <ul className="list-suggestions" id={listId} role="listbox" aria-label="Suchvorschläge">
           {suggestions.map(({ label, tag }, index) => {
-            const Icon = tag ? Tag : ShoppingBag
+            const Icon = tag ? Tag : Search
             return (
               <li
                 key={label}

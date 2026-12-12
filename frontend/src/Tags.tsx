@@ -182,6 +182,6 @@ export function useTagView<T extends Tagged>(items: T[], tagSource: Tagged[] = i
   )
   return {
     filtered, groups, grouped, active: filter !== all, hasTags: labels.length > 0, controls,
-    matchesTag, selectedTag, resetTag: () => setSelection(all),
+    matchesTag, selectedTag, resetTag: () => setSelection(all), setGrouped,
   }
 }

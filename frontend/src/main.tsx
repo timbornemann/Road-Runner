@@ -31,7 +31,7 @@ import { hashDestination, NotebookNavigation, targetIndex, targetPages } from '.
 import './notebook-links.css'
 import type { NotebookTarget } from './NotebookTypes'
 import Overview, { type Page } from './Overview'
-import { TripChooser, TripEditor, tripStatus } from './Trips'
+import { BudgetEditor, TripChooser, TripEditor, tripStatus } from './Trips'
 import { api, type Stop, type Trip, type TripData } from './shared'
 import { useCompactLayout, useVisualViewport } from './viewport'
 
@@ -84,7 +84,7 @@ function App() {
   const [data, setData] = useState<TripData | null>(null)
   const [ready, setReady] = useState(false)
   const [loadError, setLoadError] = useState('')
-  const [dialog, setDialog] = useState<'select' | 'edit' | 'new' | 'agent' | null>(null)
+  const [dialog, setDialog] = useState<'select' | 'edit' | 'new' | 'agent' | 'budget' | null>(null)
   const [editTrip, setEditTrip] = useState<Trip>()
   const [drawer, setDrawer] = useState(false)
   const [toast, setToast] = useState('')
@@ -363,9 +363,11 @@ function App() {
                 data={data}
                 go={go}
                 edit={() => edit(data.trip)}
+                editBudget={() => setDialog('budget')}
+                openStop={(id) => openRecord({ kind: 'visit', id })}
                 quick={(kind) => {
                   setQuickAction(kind)
-                  go(kind === 'expense' ? 'finance' : 'mobility')
+                  go(kind === 'expense' ? 'finance' : kind === 'shopping' ? 'pantry' : 'mobility')
                 }}
               />
             ) : page === 'notebook' ? (
@@ -409,6 +411,7 @@ function App() {
                   reload={reload}
                   notify={notify}
                   quickAction={quickAction}
+                  onEditTrip={() => setDialog('budget')}
                   onQuickHandled={() => setQuickAction('')}
                 />
               </Suspense>
@@ -458,6 +461,18 @@ function App() {
         />
       )}
       {dialog === 'agent' && <AgentConnection connection={connection} onClose={() => setDialog(null)} />}
+      {dialog === 'budget' && data && (
+        <BudgetEditor key={data.trip.id} data={data} close={() => setDialog(null)}
+          saved={async () => {
+            setDialog(null)
+            try {
+              await reload()
+              notify('Budget gespeichert.')
+            } catch {
+              notify('Budget gespeichert. Bitte lade die Ansicht neu.')
+            }
+          }} />
+      )}
       {(dialog === 'edit' || dialog === 'new') && (
         <TripEditor
           trip={dialog === 'edit' ? editTrip : undefined}

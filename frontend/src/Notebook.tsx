@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ChevronDown,
@@ -8,6 +8,7 @@ import {
   FolderOpen,
   FolderPlus,
   Layers,
+  ListChecks,
   MapPin,
   NotebookPen,
   Pencil,
@@ -15,6 +16,11 @@ import {
   Search,
   Trash2,
 } from 'lucide-react'
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import { unified } from 'unified'
+import { visit } from 'unist-util-visit'
+import { searchMatcher } from './search'
 import type { TripData } from './shared'
 import { NotebookLinks } from './NotebookLinks'
 import { NotebookBacklinks } from './NotebookNavigation'
@@ -50,6 +56,35 @@ type Editor =
   | { kind: 'note'; note?: NotebookNote; topic: number }
   | { kind: 'area'; area?: NotebookArea }
   | { kind: 'delete'; selection: NotebookTarget; fallback: NotebookTarget | null; revision?: number }
+
+const taskParser = unified().use(remarkParse).use(remarkGfm).freeze()
+
+function notebookTasks(notes: NotebookNote[]) {
+  const byNote = new Map<number, { done: number; total: number }>()
+  let open = 0
+  for (const note of notes) {
+    if (!/\[[ xX]\]/.test(note.body)) continue
+    // Count the same Markdown tasks as the reader, excluding literal examples in code blocks.
+    const tasks = { done: 0, total: 0 }
+    visit(taskParser.parse(note.body), 'listItem', item => {
+      if (item.checked == null) return
+      tasks.total++
+      if (item.checked) tasks.done++
+      else open++
+    })
+    if (tasks.total) byNote.set(note.id, tasks)
+  }
+  return { byNote, open }
+}
+
+function TaskProgress({ done, total }: { done: number; total: number }) {
+  return (
+    <span className={'nb-task-progress' + (done === total ? ' complete' : '')}>
+      <ListChecks size={16} aria-hidden="true" />
+      {done} von {total} erledigt
+    </span>
+  )
+}
 
 function TopicBranch({
   topic,
@@ -119,11 +154,13 @@ function EntryButton({
   icon,
   title,
   detail,
+  tasks,
   open,
 }: {
   icon: ReactNode
   title: string
   detail?: string
+  tasks?: { done: number; total: number }
   open: () => void
 }) {
   return (
@@ -132,6 +169,7 @@ function EntryButton({
       <span className="nb-entry-label">
         <strong>{title}</strong>
         {detail && <small>{detail}</small>}
+        {tasks && <TaskProgress {...tasks} />}
       </span>
       <ChevronRight size={15} />
     </button>
@@ -169,6 +207,7 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
   const notes = book.notes.filter((n) => n.topic_id === topic?.id).sort(positionOrder)
   const [folded, setFolded] = useState<Set<number>>(() => new Set())
   const [query, setQuery] = useState('')
+  const [tasksOnly, setTasksOnly] = useState(false)
   const [editor, setEditor] = useState<Editor | null>(null)
   const [pendingCheck, setPendingCheck] = useState<{ noteId: number; body: string } | null>(null)
   const checkLock = useRef(false)
@@ -176,7 +215,11 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
   const contents = useRef<HTMLElement>(null)
   const lastIndexButton = useRef<HTMLButtonElement | null>(null)
   const previousTarget = useRef(target)
-  const needle = query.trim().toLocaleLowerCase('de')
+  const tasks = useMemo(() => notebookTasks(book.notes), [book.notes])
+  const placeNames = useMemo(() => new Map(data.places.map(place => [place.id, place.title])), [data.places])
+  const currentTasks = note && tasks.byNote.get(note.id)
+  const searching = Boolean(query.trim()) || tasksOnly
+  const newNoteTopic = topic ?? topics.find(t => t.parent_id === null)
 
   useEffect(() => {
     if (target) {
@@ -269,10 +312,10 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
     topicPath(topics, id)
       .map((t) => t.title)
       .join(' › ')
-  const matches = (...parts: string[]) => parts.join(' ').toLocaleLowerCase('de').includes(needle)
-  const searchResults = needle
+  const matches = searchMatcher(query)
+  const searchResults = searching
     ? [
-        ...topics
+        ...(tasksOnly ? [] : topics)
           .map((t) => ({
             target: { kind: 'topic', id: t.id } as NotebookTarget,
             title: t.title,
@@ -281,6 +324,10 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
           }))
           .filter((t) => matches(t.path, t.title)),
         ...book.notes
+          .filter(n => {
+            const progress = tasks.byNote.get(n.id)
+            return !tasksOnly || (progress && progress.done < progress.total)
+          })
           .map((n) => ({
             target: { kind: 'note', id: n.id } as NotebookTarget,
             title: n.title,
@@ -289,8 +336,8 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
             icon: <FileText size={16} />,
           }))
           .filter((n) => matches(n.path, n.title, n.body)),
-        ...areas
-          .filter((a) => matches(a.name))
+        ...(tasksOnly ? [] : areas)
+          .filter((a) => matches(a.name, ...a.stop_ids.map(id => placeNames.get(id) ?? '')))
           .map((a) => ({
             target: { kind: 'area', id: a.id } as NotebookTarget,
             title: a.name,
@@ -307,12 +354,19 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
       <header className="nb-head">
         <h1>Planungsheft</h1>
         <div className="nb-head-actions">
-          <button className="btn btn-secondary" onClick={() => setEditor({ kind: 'area' })}>
+          <button className="btn btn-secondary nb-head-organize" onClick={() => setEditor({ kind: 'area' })}>
             <Layers size={16} /> Gebiet anlegen
           </button>
-          <button className="btn btn-primary" onClick={() => setEditor({ kind: 'topic', parent: null })}>
+          <button className={'btn nb-head-organize ' + (newNoteTopic ? 'btn-secondary' : 'btn-primary')}
+            onClick={() => setEditor({ kind: 'topic', parent: null })}>
             <FolderPlus size={17} /> Thema anlegen
           </button>
+          {newNoteTopic && (
+            <button className="btn btn-primary nb-new-note" aria-label="Notiz anlegen"
+              onClick={() => setEditor({ kind: 'note', topic: newNoteTopic.id })}>
+              <Plus size={17} /> <span>Notiz<span> anlegen</span></span>
+            </button>
+          )}
         </div>
       </header>
       <div className={layoutClass}>
@@ -335,15 +389,28 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
-          {needle ? (
+          {(tasks.byNote.size > 0 || tasksOnly) && (
+            <button className="nb-open-tasks" aria-pressed={tasksOnly} onClick={() => setTasksOnly(!tasksOnly)}>
+              <ListChecks size={18} />
+              Offene Aufgaben
+              <span>{tasks.open}</span>
+            </button>
+          )}
+          {searching ? (
             <>
-              <h2>Suchergebnisse</h2>
+              <div className="nb-section-head">
+                <h2><span role="status">{searchResults.length} Treffer</span></h2>
+                <button className="text-link" onClick={() => { setQuery(''); setTasksOnly(false) }}>
+                  Zurücksetzen
+                </button>
+              </div>
               {searchResults.length ? (
                 <EntryList>
                   {searchResults.map((item) => (
                     <EntryButton
                       key={item.target.kind + item.target.id}
                       title={item.title}
+                      tasks={item.target.kind === 'note' ? tasks.byNote.get(item.target.id) : undefined}
                       detail={item.path || 'Oberste Ebene'}
                       icon={item.icon}
                       open={() => open(item.target)}
@@ -351,7 +418,10 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
                   ))}
                 </EntryList>
               ) : (
-                <p className="nb-muted">Keine passenden Themen, Notizen oder Gebiete.</p>
+                <p className="nb-muted">
+                  {tasksOnly && tasks.open === 0 ? 'Alle Aufgaben erledigt.' :
+                    tasksOnly ? 'Keine passenden Notizen mit offenen Aufgaben.' : 'Keine passenden Themen, Notizen oder Gebiete.'}
+                </p>
               )}
             </>
           ) : (
@@ -428,7 +498,7 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
         <section className="nb-content" ref={page} tabIndex={-1} aria-labelledby="nb-page-title">
           <nav className="nb-mobile-path" aria-label="Heftnavigation">
             <button className="nb-mobile-back" onClick={() => open(null)}>
-              <ArrowLeft size={16} /> {needle ? 'Suchergebnisse' : 'Themenliste'}
+              <ArrowLeft size={16} /> {searching ? 'Suchergebnisse' : 'Themenliste'}
             </button>
             {parentTopic && (
               <button onClick={() => openTopic(parentTopic.id)} aria-label={'Zum Thema ' + parentTopic.title}>
@@ -448,7 +518,10 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
           {note ? (
             <>
               <div className="nb-title">
-                <h2 id="nb-page-title">{note.title}</h2>
+                <div>
+                  <h2 id="nb-page-title">{note.title}</h2>
+                  {currentTasks && <TaskProgress {...currentTasks} />}
+                </div>
                 <EditActions
                   noun="Notiz"
                   edit={() => setEditor({ kind: 'note', note, topic: note.topic_id })}
@@ -530,10 +603,7 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
               </div>
               {children.length > 0 && <EntryList>{children.map(topicRow)}</EntryList>}
               <div className="nb-section-head">
-                <h3>Notizen</h3>
-                <button className="text-link" onClick={() => setEditor({ kind: 'note', topic: topic.id })}>
-                  <Plus size={15} /> Notiz anlegen
-                </button>
+                <h3>Notizen ({notes.length})</h3>
               </div>
               {notes.length ? (
                 <EntryList>
@@ -542,6 +612,7 @@ export default function Notebook({ data, target, onOpen, reload, notify }: Props
                       key={n.id}
                       title={n.title}
                       detail={notePreview(n)}
+                      tasks={tasks.byNote.get(n.id)}
                       icon={<FileText size={17} />}
                       open={() => open({ kind: 'note', id: n.id })}
                     />

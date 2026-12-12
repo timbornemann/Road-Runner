@@ -148,7 +148,7 @@
   flex-wrap: wrap;
   padding: var(--purchase-gutter) var(--purchase-gutter) 0;
 }
-.purchase-toolbar .purchase-search {
+.purchase-toolbar .list-search {
   flex: 1 1 15rem;
 }
 .purchase-toolbar .tag-controls {

@@ -1,5 +1,5 @@
 import { NotebookBacklinks, useNotebookNavigation } from './NotebookNavigation'
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpen,
   Bookmark,
@@ -8,23 +8,26 @@ import {
   Download,
   Feather,
   Heart,
-  Map,
+  Map as MapIcon,
   MapPin,
   NotebookPen,
   Pencil,
   Plus,
+  Search,
   Trash2,
+  X,
 } from 'lucide-react'
 import { api, dateLabel, localDate, Modal, type Stop, type TripData } from './shared'
 import { JournalEditor } from './JournalEditor'
 import Markdown from './Markdown'
 import { FavoritePlaces, JournalMap, JournalPlaceDetail } from './JournalPlaces'
 import type { JournalEntry } from './journal-types'
+import { searchMatcher } from './search'
 import './journal.css'
 
 const tabs = [
   { name: 'Tagebuch', Icon: BookOpen },
-  { name: 'Reisekarte', Icon: Map },
+  { name: 'Reisekarte', Icon: MapIcon },
   { name: 'Lieblingsplätze', Icon: Heart },
 ] as const
 type Tab = (typeof tabs)[number]['name']
@@ -132,6 +135,7 @@ export default function Journal({
   initialStop?: Stop
 }) {
   const [tab, setTab] = useState<Tab>('Tagebuch')
+  const [query, setQuery] = useState('')
   const { target } = useNotebookNavigation()
   const [chosenDay, setChosenDay] = useState(() => target?.kind === 'journal' ? data.journal_entries.find(e => e.id === target.id)?.date ?? '' : '')
   const [editor, setEditor] = useState<Editor | null>(initialStop ? { initialStop } : null)
@@ -140,12 +144,44 @@ export default function Journal({
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
   const dayPicker = useRef<HTMLSelectElement>(null)
+  const dayIndex = useRef<HTMLElement>(null)
+  const reading = useRef<HTMLElement>(null)
   const { trip, journal_entries: entries } = data
-  const dates = [...new Set(entries.map((entry) => entry.date))].sort()
+  const searching = Boolean(query.trim())
+  const placeNames = useMemo(() => new Map(data.places.map(place => [place.id, place.title])), [data.places])
+  const matches = searchMatcher(query)
+  const filtered = !searching ? entries : entries.filter(entry => matches(
+    entry.title, entry.text, entry.date, entry.date.split('-').reverse().join('.'),
+    germanDate(entry.date, { dateStyle: 'full' }),
+    ...entry.stop_ids.map(id => placeNames.get(id) ?? ''),
+    ...entry.media.map(media => media.filename),
+  ))
+  const days = new Map<string, JournalEntry[]>()
+  for (const entry of filtered) {
+    const day = days.get(entry.date)
+    if (day) day.push(entry)
+    else days.set(entry.date, [entry])
+  }
+  const dates = [...days.keys()].sort()
   const activeDay = dates.includes(chosenDay) ? chosenDay : dates.at(-1) || ''
   const index = dates.indexOf(activeDay)
-  const dayEntries = entries.filter((entry) => entry.date === activeDay)
+  const dayEntries = days.get(activeDay) ?? []
   const detail = data.stops.find((stop) => stop.id === detailId)
+
+  useEffect(() => {
+    const nav = dayIndex.current
+    const active = nav?.querySelector('button[aria-current]')
+    if (!nav || !active) return
+    const row = active.getBoundingClientRect()
+    const bounds = nav.getBoundingClientRect()
+    if (row.top < bounds.top) nav.scrollTop += row.top - bounds.top
+    else if (row.bottom > bounds.bottom) nav.scrollTop += row.bottom - bounds.bottom
+  }, [activeDay, tab, query])
+
+  function changeSearch(value: string) {
+    if (!value.trim() && activeDay) setChosenDay(activeDay)
+    setQuery(value)
+  }
 
   function readDay(day: string, fromFooter = false) {
     setChosenDay(day)
@@ -153,7 +189,9 @@ export default function Journal({
     setDetailId(null)
     if (fromFooter) {
       requestAnimationFrame(() => {
-        if (dayPicker.current?.getClientRects().length) dayPicker.current.focus()
+        const target = dayPicker.current?.getClientRects().length ? dayPicker.current : reading.current
+        target?.focus({ preventScroll: true })
+        reading.current?.scrollIntoView({ block: 'start' })
       })
     }
   }
@@ -186,14 +224,35 @@ export default function Journal({
           <span className="journal-write-short">Schreiben</span>
         </button>
       </header>
-      <nav className="journal-tabs" aria-label="Tagebuchansichten">
-        {tabs.map(({ name, Icon }) => (
-          <button key={name} aria-current={name === tab ? 'page' : undefined} onClick={() => setTab(name)}>
-            <Icon size={16} />
-            {name}
+      <div className="journal-toolbar">
+        <nav className="journal-tabs" aria-label="Tagebuchansichten">
+          {tabs.map(({ name, Icon }) => (
+            <button key={name} aria-current={name === tab ? 'page' : undefined} onClick={() => setTab(name)}>
+              <Icon size={16} />
+              {name}
+            </button>
+          ))}
+        </nav>
+        {tab === 'Tagebuch' && (entries.length > 0 || searching) && (
+          <label className="journal-search">
+            <Search size={17} />
+            <input type="search" aria-label="Reisetagebuch durchsuchen" placeholder="Einträge, Orte oder Datum"
+              value={query} onChange={event => changeSearch(event.target.value)} />
+          </label>
+        )}
+      </div>
+      {tab === 'Tagebuch' && searching && (
+        <div className="journal-results">
+          <span role="status">
+            {filtered.length
+              ? `${filtered.length} ${filtered.length === 1 ? 'Eintrag' : 'Einträge'} an ${days.size} ${days.size === 1 ? 'Tag' : 'Tagen'}`
+              : 'Keine Treffer'}
+          </span>
+          <button className="text-link" onClick={() => changeSearch('')}>
+            <X size={15} /> Suche beenden
           </button>
-        ))}
-      </nav>
+        </div>
+      )}
       {tab === 'Tagebuch' && (
         <div className="journal-book">
           <aside className="journal-leaf journal-index">
@@ -216,14 +275,14 @@ export default function Journal({
             </div>
             <div className="journal-index-content">
               {dates.length ? (
-                <nav aria-label="Tagesseiten">
+                <nav aria-label="Tagesseiten" ref={dayIndex}>
                   {dates.map((date, i) => (
                     <button
                       key={date}
                       aria-current={date === activeDay ? 'page' : undefined}
                       onClick={() => readDay(date)}
                     >
-                      <span>
+                      <span className="journal-index-date">
                         {germanDate(date, {
                           weekday: 'short',
                           day: 'numeric',
@@ -233,15 +292,22 @@ export default function Journal({
                       </span>
                       <i aria-hidden="true" />
                       <span>{i + 1}</span>
+                      <span className="journal-index-preview">
+                        {days.get(date)?.map(entry => entry.title ||
+                          entry.stop_ids.map(id => placeNames.get(id)).filter(Boolean).join(', ') ||
+                          entry.text.trim().slice(0, 100) || entry.media[0]?.filename).join(' · ')}
+                      </span>
                     </button>
                   ))}
                 </nav>
               ) : (
-                <p className="journal-index-empty">Dein erster Eintrag eröffnet die erste Tagesseite.</p>
+                <p className="journal-index-empty">
+                  {searching ? 'Keine passenden Tagesseiten.' : 'Dein erster Eintrag eröffnet die erste Tagesseite.'}
+                </p>
               )}
             </div>
           </aside>
-          <section className="journal-leaf journal-reading" aria-label="Tagebuchseite">
+          <section className="journal-leaf journal-reading" aria-label="Tagebuchseite" ref={reading} tabIndex={-1}>
             {activeDay ? (
               <>
                 <nav className="journal-day-picker" aria-label="Tagesseiten">
@@ -254,7 +320,7 @@ export default function Journal({
                     <ChevronLeft size={20} />
                   </button>
                   <label>
-                    <span>Seite {index + 1} von {dates.length}</span>
+                    <span>{germanDate(activeDay, { weekday: 'long' })} · Seite {index + 1} von {dates.length}</span>
                     <select
                       ref={dayPicker}
                       aria-label="Tagesseite auswählen"
@@ -263,7 +329,7 @@ export default function Journal({
                     >
                       {dates.map(day => (
                         <option key={day} value={day}>
-                          {germanDate(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+                          {germanDate(day, { day: 'numeric', month: 'short', year: 'numeric' })}
                         </option>
                       ))}
                     </select>
@@ -319,6 +385,12 @@ export default function Journal({
                   </button>
                 </footer>
               </>
+            ) : searching ? (
+              <div className="journal-blank">
+                <Search size={30} strokeWidth={1.5} />
+                <h2>Kein Eintrag gefunden</h2>
+                <p>Versuche es mit einem anderen Ortsnamen, einem Stichwort oder einem Monat.</p>
+              </div>
             ) : (
               <div className="journal-blank">
                 <NotebookPen size={34} strokeWidth={1.3} />
@@ -345,7 +417,7 @@ export default function Journal({
           stop={detail}
           reload={reload}
           onClose={() => setDetailId(null)}
-          readDay={readDay}
+          readDay={day => { setQuery(''); readDay(day) }}
           write={() => {
             setDetailId(null)
             setEditor({ initialStop: detail })
@@ -360,6 +432,7 @@ export default function Journal({
           onClose={() => setEditor(null)}
           onSave={(day) => {
             setEditor(null)
+            setQuery('')
             readDay(day)
             notify('Tagebucheintrag gespeichert')
           }}

@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
-  ArrowDownToLine,
+  MapPinCheck,
   ArrowRight,
   BedDouble,
   CalendarDays,
-  ChevronDown,
   ChevronRight,
   CircleDollarSign,
   Compass,
@@ -16,7 +15,6 @@ import {
   Navigation,
   PackageCheck,
   Pencil,
-  Plus,
   Route as RouteIcon,
   ShoppingBasket,
   Tent,
@@ -33,8 +31,10 @@ type Actions = {
   data: TripData
   compact: boolean
   go: (page: Page) => void
-  quick: (kind: 'expense' | 'fuel') => void
+  quick: (kind: 'expense' | 'fuel' | 'shopping') => void
   edit: () => void
+  editBudget: () => void
+  openStop: (id: number) => void
 }
 const stopTitles = { sight: 'Sehenswürdigkeit', sleep: 'Schlafplatz', stop: 'Reiseziel' }
 function Stat({
@@ -65,57 +65,15 @@ function Stat({
     </button>
   )
 }
-function QuickAdd({ quick }: Pick<Actions, 'quick'>) {
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const dismiss = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('pointerdown', dismiss)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('pointerdown', dismiss)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
+function CaptureActions({ quick }: Pick<Actions, 'quick'>) {
   return (
-    <div className="quick-add" ref={root}>
-      <button
-        className="btn btn-primary"
-        aria-label="Schnell erfassen"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Plus size={17} />
-        <span>Schnell erfassen</span>
-        <ChevronDown size={15} />
+    <div className="capture-actions">
+      <button className="btn btn-primary" onClick={() => quick('expense')}>
+        <Wallet size={17} /> Ausgabe erfassen
       </button>
-      {open && (
-        <div className="dropdown">
-          {(
-            [
-              ['expense', Wallet, 'Ausgabe erfassen'],
-              ['fuel', Fuel, 'Tankstopp erfassen'],
-            ] as const
-          ).map(([kind, Icon, title]) => (
-            <button
-              key={kind}
-              onClick={() => {
-                setOpen(false)
-                quick(kind)
-              }}
-            >
-              <Icon size={17} />
-              {title}
-            </button>
-          ))}
-        </div>
-      )}
+      <button className="btn btn-secondary" onClick={() => quick('fuel')}>
+        <Fuel size={17} /> Tanken
+      </button>
     </div>
   )
 }
@@ -131,7 +89,7 @@ function dayNumber(date: string) {
   return Date.parse(date + 'T00:00:00Z') / 86_400_000
 }
 
-export default function Overview({ data, compact, go, quick, edit }: Actions) {
+export default function Overview({ data, compact, go, quick, edit, editBudget, openStop }: Actions) {
   const { trip, expenses } = data
   const [mapStop, setMapStop] = useState<Stop | null>(null)
   const today = localDate()
@@ -142,9 +100,11 @@ export default function Overview({ data, compact, go, quick, edit }: Actions) {
     itinerary.find(
       (s) => s.kind === 'sleep' && s.date && s.date <= today && s.end_date && today < s.end_date,
     ) ?? nextStops.find((s) => s.kind === 'sleep')
-  const paid = expenses.filter((e) => e.status === 'paid').reduce((sum, e) => sum + e.base_amount, 0)
-  const planned = expenses.filter((e) => e.status === 'planned').reduce((sum, e) => sum + e.base_amount, 0)
-  const free = trip.budget - paid - planned
+  const amounts = { paid: 0, planned: 0 }
+  for (const expense of expenses) amounts[expense.status] += Math.round(expense.base_amount * 100)
+  const paid = amounts.paid / 100
+  const planned = amounts.planned / 100
+  const free = (Math.round(trip.budget * 100) - amounts.paid - amounts.planned) / 100
   const denom = Math.max(trip.budget, paid + planned, 1)
   const paidPct = (paid / denom) * 100,
     plannedPct = (planned / denom) * 100
@@ -153,6 +113,8 @@ export default function Overview({ data, compact, go, quick, edit }: Actions) {
   const duration =
     trip.start_date && trip.end_date ? dayNumber(trip.end_date) - dayNumber(trip.start_date) + 1 : 0
   const status = tripStatus(trip)
+  const unplanned = data.places.length - new Set(data.visits.map(v => v.place_id)).size
+  const daysUntil = trip.start_date && status === 'In Planung' ? 1 - day : 0
   const categories: [string, number, string][] = [
     ['Bereits bezahlt', paid, 'paid'],
     ['Noch geplant', planned, 'planned'],
@@ -162,14 +124,14 @@ export default function Overview({ data, compact, go, quick, edit }: Actions) {
     <div className="overview">
       <div className="overview-title">
         <h1>Reiseübersicht</h1>
-        {!compact && <QuickAdd quick={quick} />}
+        {!compact && <CaptureActions quick={quick} />}
       </div>
       <div className="overview-summary">
         <section className={'trip-hero' + (trip.is_demo ? '' : ' personal-hero')} aria-label="Aktuelle Reise">
           <div className="hero-body">
             <div className="hero-status">
               <span />
-              {status}
+              {daysUntil ? (daysUntil === 1 ? 'Abreise morgen' : `Abreise in ${daysUntil} Tagen`) : status}
             </div>
             <h2>{trip.name}</h2>
             <div className="hero-meta">
@@ -196,19 +158,12 @@ export default function Overview({ data, compact, go, quick, edit }: Actions) {
               <a className="mobile-next-stop" href={navUrl(next)} target="_blank" rel="noreferrer"
                 aria-label={'Navigation starten zu ' + next.title}>
                 <span className="next-stop-icon"><Navigation size={20} /></span>
-                <span><small>Nächster Stopp{next.time ? ' · ' + next.time.slice(0, 5) : ''}</small>
+                <span><small>Nächster Stopp{next.date && ' · ' + dateHint(next.date)}{next.time ? ' · ' + next.time.slice(0, 5) : ''}</small>
                   <strong>{next.title}</strong></span>
                 <ArrowRight size={18} />
               </a>
             )}
-            <div className="mobile-capture">
-              <button className="btn btn-primary" onClick={() => quick('expense')}>
-                <Wallet size={17} /> Ausgabe erfassen
-              </button>
-              <button className="btn btn-secondary" onClick={() => quick('fuel')}>
-                <Fuel size={17} /> Tanken
-              </button>
-            </div>
+            <CaptureActions quick={quick} />
           </div>
         )}
         <div className="stats-grid">
@@ -236,9 +191,9 @@ export default function Overview({ data, compact, go, quick, edit }: Actions) {
           />
           <Stat
             icon={Wallet}
-            label="Freies Budget"
-            tone="gold"
-            value={money(free, trip.currency)}
+            label={free < 0 ? 'Über Budget' : 'Freies Budget'}
+            tone={free < 0 ? 'warning' : 'gold'}
+            value={money(Math.abs(free), trip.currency)}
             detail="nach geplanten Ausgaben"
             onClick={() => go('finance')}
           />
@@ -248,16 +203,10 @@ export default function Overview({ data, compact, go, quick, edit }: Actions) {
             tone="blue"
             value={String(open)}
             detail={open === 1 ? 'offener Artikel' : 'offene Artikel'}
-            onClick={() => go('pantry')}
+            onClick={() => quick('shopping')}
           />
         </div>
       </div>
-      {trip.description?.trim() && (
-        <details className="panel trip-notes">
-          <summary>Reisenotizen</summary>
-          <Markdown text={trip.description} />
-        </details>
-      )}
       <div className="overview-columns">
         <section className="panel dash-panel">
           <header className="panel-heading">
@@ -273,23 +222,23 @@ export default function Overview({ data, compact, go, quick, edit }: Actions) {
             </button>
           </header>
           <div className="timeline">
-            {nextStops.slice(0, 3).map((stop, index) => {
+            {nextStops.slice(0, 3).map((stop) => {
               const Icon = stop.kind === 'sleep' ? Tent : stop.kind === 'sight' ? Mountain : Flag
               return (
                 <div className="timeline-row" key={stop.id}>
                   <span className={'timeline-node pin-' + stop.kind}>
                     <Icon size={18} />
                   </span>
-                  <div className="timeline-text">
+                  <button className="timeline-text" onClick={() => openStop(stop.id)}
+                    aria-label={'Stopp öffnen · ' + stop.title}>
                     <small>
                       {dateHint(stop.date)}
                       {stop.time && ' · ' + stop.time.slice(0, 5) + ' Uhr'}
                     </small>
-                    <h3>{stop.title}</h3>
-                    <p>{stopTitles[stop.kind]}</p>
-                  </div>
-                  {index === 0 ? (
-                    <a
+                    <strong>{stop.title}</strong>
+                    <span>{stopTitles[stop.kind]}</span>
+                  </button>
+                  <a
                       className="nav-circle"
                       title={'Navigation zu ' + stop.title}
                       aria-label={'Navigation zu ' + stop.title}
@@ -298,8 +247,7 @@ export default function Overview({ data, compact, go, quick, edit }: Actions) {
                       href={navUrl(stop)}
                     >
                       <Navigation size={16} />
-                    </a>
-                  ) : null}
+                  </a>
                 </div>
               )
             })}
@@ -326,8 +274,13 @@ export default function Overview({ data, compact, go, quick, edit }: Actions) {
             </button>
           </header>
           <div className="budget-summary">
-            <p>Gesamtbudget</p>
-            <strong>{money(trip.budget, trip.currency)}</strong>
+            <div>
+              <p>Gesamtbudget</p>
+              <strong>{money(trip.budget, trip.currency)}</strong>
+            </div>
+            <button type="button" className="text-link" onClick={editBudget}>
+              <Pencil size={14} /> {trip.budget ? 'Budget ändern' : 'Budget festlegen'}
+            </button>
           </div>
           <div
             className="budget-track"
@@ -346,7 +299,7 @@ export default function Overview({ data, compact, go, quick, edit }: Actions) {
                   <i className={'legend-dot ' + tone} />
                   {label}
                 </span>
-                <strong>{money(val, trip.currency)}</strong>
+                <strong className={val < 0 ? 'text-danger' : undefined}>{money(val, trip.currency)}</strong>
               </div>
             ))}
           </div>
@@ -387,7 +340,7 @@ export default function Overview({ data, compact, go, quick, edit }: Actions) {
             </div>
           </header>
           <div className="travel-actions">
-            <button onClick={() => go('route')}>
+            <button onClick={() => sleep ? openStop(sleep.id) : go('route')}>
               <BedDouble />
               <span>
                 <small>Nächster Schlafplatz</small>
@@ -403,17 +356,23 @@ export default function Overview({ data, compact, go, quick, edit }: Actions) {
               </span>
               <ChevronRight />
             </button>
-            <a href={'/api/trips/' + trip.id + '/export'} download>
-              <ArrowDownToLine />
+            <button onClick={() => go('places')}>
+              <MapPinCheck />
               <span>
-                <small>Reisedaten</small>
-                <strong>JSON exportieren</strong>
+                <small>Ortssammlung</small>
+                <strong>{!data.places.length ? 'Orte entdecken' : unplanned ? unplanned + ' noch ohne Stopp' : 'Alle eingeplant'}</strong>
               </span>
               <ChevronRight />
-            </a>
+            </button>
           </div>
         </section>
       </div>
+      {trip.description?.trim() && (
+        <details className="panel trip-notes">
+          <summary>Reisenotizen</summary>
+          <Markdown text={trip.description} />
+        </details>
+      )}
     </div>
   )
 }

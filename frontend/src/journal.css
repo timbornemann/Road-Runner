@@ -37,10 +37,46 @@
   line-height: 1.1;
   letter-spacing: -1.6px;
 }
+.journal-toolbar,
+.journal-results {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 18px;
+}
+.journal-toolbar .journal-search {
+  margin: 0;
+  flex: 0 1 19rem;
+  background: white;
+  border: 1px solid #cdd7cd;
+  border-radius: 9px;
+  padding-left: 12px;
+}
+.journal-toolbar .journal-search input {
+  min-height: 42px;
+  font-size: 1rem;
+}
+.journal-toolbar .journal-search:focus-within {
+  outline: 2px solid #ad773e;
+  outline-offset: 1px;
+}
+.journal-toolbar .journal-search input:focus-visible {
+  outline: none;
+}
+.journal-results {
+  font-size: 0.9rem;
+  color: #536959;
+  gap: 0 12px;
+  margin-block: -10px 8px;
+}
+.journal-results .text-link {
+  min-height: 44px;
+}
 .journal-tabs {
   gap: 4px;
   flex-wrap: wrap;
-  margin-bottom: 22px;
   border-bottom: 1px solid var(--line);
 }
 .journal-tabs button {
@@ -89,6 +125,7 @@
 }
 .journal-index {
   position: relative;
+  padding-inline: clamp(18px, 2cqi, 35px);
   border-radius: 4px 0 0 4px;
   background: linear-gradient(to right, #f4efdf 0%, #f7f2e5 88%, #e5deca 100%);
   padding-top: clamp(34px, 4.2vw, 62px);
@@ -154,21 +191,34 @@
   scrollbar-width: thin;
 }
 .journal-index-content nav button {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   width: 100%;
-  gap: 8px;
+  gap: 3px 8px;
   align-items: baseline;
   border: 0;
   background: transparent;
   text-align: left;
-  padding: 9px 5px;
+  padding: 10px 8px;
   color: #5a6152;
   border-radius: 4px;
   font-size: 13px;
 }
+.journal-index-date {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.journal-index-preview {
+  grid-column: 1 / -1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 0.85rem;
+  font-weight: 450;
+}
 .journal-index-content nav button i {
-  flex: 1;
   border-bottom: 1px dotted #bcb59f;
+  align-self: center;
 }
 .journal-index-content nav button[aria-current] {
   color: #26513b;
@@ -183,6 +233,7 @@
   color: #666956;
 }
 .journal-reading {
+  scroll-margin-top: 4.5rem;
   display: flex;
   flex-direction: column;
   container: journal-page / inline-size;
@@ -204,6 +255,12 @@
 }
 .journal-note {
   padding: 23px 0 4px;
+}
+.journal-note.notebook-focused {
+  outline-offset: 4px;
+}
+.journal-reading:focus {
+  outline: 0;
 }
 .journal-note + .journal-note {
   margin-top: 17px;
@@ -694,12 +751,20 @@
     font-size: 14px;
     padding: 8px 10px;
   }
+  .journal-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 12px;
+  }
+  .journal-results {
+    margin-block: -6px 6px;
+    font-size: 0.82rem;
+  }
   .journal-tabs {
     display: grid;
     grid-template-columns: minmax(0, 0.88fr) minmax(0, 1fr) minmax(0, 1.12fr);
     align-items: stretch;
     gap: 2px;
-    margin-bottom: 12px;
   }
   .journal-tabs button {
     justify-content: center;
@@ -747,7 +812,8 @@
     min-width: 0;
   }
   .journal-day-picker span {
-    font-size: 0.78rem;
+    font-size: 0.75rem;
+    text-align: center;
     color: #5a6152;
   }
   .journal-day-picker select {

@@ -18,7 +18,7 @@
   gap: 22px;
   min-width: 0;
 }
-@container module-page (min-width: 68rem) {
+@container module-page (min-width: 60rem) {
   .rr-module {
     grid-template-columns: minmax(0, 1fr) minmax(240px, 23%);
     align-items: start;
@@ -471,8 +471,42 @@
 .rr-m-list-controls:empty {
   display: none;
 }
+.rr-m-fold-all, .rr-m-group-name button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px;
+  min-height: 44px;
+}
+.rr-m-fold-all {
+  justify-content: space-between;
+  color: var(--mod-muted);
+  font-size: 0.85rem;
+}
+.rr-m-fold-all button, .rr-m-group-name button {
+  background: none;
+  border: none;
+  color: var(--mod-deep);
+  font-size: inherit;
+  font-weight: 650;
+  min-height: 44px;
+}
+.rr-m-fold-all button { padding: 0; }
+.rr-m-group-name button {
+  width: 100%;
+  padding-block: 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.rr-m-group-name button:hover { background: #e6eee2; }
+.rr-m-group-name button[aria-expanded=true] svg { transform: rotate(90deg); }
+.rr-m-group-name button span {
+  background: #dae6da;
+  padding: 2px 6px;
+  font-size: 0.8rem;
+  border-radius: 5px;
+}
 .rr-m-group-name {
-  padding: 9px 20px;
   margin: 0;
   background: var(--mod-soft);
   color: var(--mod-deep);
@@ -482,7 +516,8 @@
 }
 @media (max-width: 650px) {
   .rr-m-list-controls,
-  .rr-m-group-name {
+  .rr-m-fold-all,
+  .rr-m-group-name button {
     padding-inline: 13px;
   }
 }

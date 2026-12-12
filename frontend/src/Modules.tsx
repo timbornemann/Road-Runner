@@ -13,8 +13,9 @@ interface Props {
   notify: (s: string) => void
   quickAction?: string
   onQuickHandled: () => void
+  onEditTrip: () => void
 }
-export default function Modules({ page, data, reload, notify, quickAction, onQuickHandled }: Props) {
+export default function Modules({ page, data, reload, notify, quickAction, onQuickHandled, onEditTrip }: Props) {
   async function save(path: string, method: string, body: unknown, message: string) {
     await api(`/api/trips/${data.trip.id}/${path}`, method, body)
     try {
@@ -29,11 +30,11 @@ export default function Modules({ page, data, reload, notify, quickAction, onQui
     <ModuleContext.Provider value={{ data, save }}>
       <div key={data.trip.id} className={'module-workspace module-' + page}>
         {page === 'finance' ? (
-          <Finance startExpense={quickAction === 'expense'} onHandled={onQuickHandled} />
+          <Finance startExpense={quickAction === 'expense'} onHandled={onQuickHandled} onEditTrip={onEditTrip} />
         ) : page === 'mobility' ? (
           <Mobility startFuel={quickAction === 'fuel'} onHandled={onQuickHandled} />
         ) : page === 'pantry' ? (
-          <Pantry />
+          <Pantry startShopping={quickAction === 'shopping'} onHandled={onQuickHandled} />
         ) : (
           <Purchases />
         )}

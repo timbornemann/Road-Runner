@@ -40,6 +40,10 @@ async function stubTrip(page) {
       case '/api/trips':
         return route.fulfill({ json: [trip] })
       case '/api/trips/1':
+        if (route.request().method() === 'PATCH') {
+          Object.assign(trip, route.request().postDataJSON())
+          return route.fulfill({ json: trip })
+        }
         return route.fulfill({ json: data })
       case '/api/trips/1/expenses': {
         assert.equal(route.request().method(), 'POST')
@@ -54,6 +58,136 @@ async function stubTrip(page) {
   })
   return data
 }
+
+async function tripPage(t, width = 390) {
+  const mobile = width < 760
+  const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: mobile, isMobile: mobile, locale: 'de-DE' })
+  t.after(() => page.close())
+  page.setDefaultTimeout(5000)
+  const data = await stubTrip(page)
+  return { page, data }
+}
+
+test('overview opens the shopping list and budget editing keeps the current page', async t => {
+  const { page, data } = await tripPage(t, 320)
+  data.shopping.push({ id: 8, trip_id: 1, name: 'Hafermilch', tags: [], unit: 'l', quantity: 1, done: false })
+  data.expenses.push({ id: 2, trip_id: 1, title: 'Camping', amount: 80, base_amount: 80,
+    category: 'lodging', date: '2026-07-20', status: 'planned', tags: [], items: [], currency: 'EUR' })
+  await page.goto(origin + '/#overview')
+  await page.getByRole('button', { name: 'Budget ändern' }).tap()
+  await page.getByLabel('Gesamtbudget (EUR)').fill('60')
+  await page.getByText('Über Budget', { exact: false }).waitFor()
+  assert.match(await page.locator('.trip-budget-preview').innerText(), /20,00/)
+  await page.getByRole('button', { name: 'Budget speichern' }).tap()
+  await page.getByRole('button', { name: /Über Budget/ }).waitFor()
+  assert.equal(data.trip.budget, 60)
+  await page.getByRole('button', { name: /Einkaufsliste/ }).tap()
+  await page.getByRole('combobox', { name: 'Einkaufsliste durchsuchen' }).waitFor()
+  await page.getByRole('checkbox', { name: /Hafermilch/ }).check()
+  await page.getByRole('button', { name: 'Im Korb' }).tap()
+  await page.getByRole('button', { name: /Einkauf abschließen/ }).waitFor()
+  await page.goto(origin + '/#finance')
+  await page.getByRole('button', { name: 'Budget ändern' }).tap()
+  await page.getByLabel('Gesamtbudget (EUR)').fill('300')
+  await page.getByRole('button', { name: 'Budget speichern' }).tap()
+  await page.locator('.ledger-balance').filter({ hasText: /220,00/ }).waitFor()
+  assert.ok(page.url().endsWith('#finance'))
+})
+
+test('short screens keep finance and transport details accessible, grouped search reveals matches', async t => {
+  const { page, data } = await tripPage(t, 320)
+  await page.setViewportSize({ width: 320, height: 568 })
+  const base = { trip_id: 1, date: '2026-07-12', notes: '', tags: ['Essen'], amount: 25, base_amount: 25,
+    category: 'food', status: 'paid', currency: 'EUR', exchange_rate: 1 }
+  data.expenses.push(
+    { ...base, id: 1, title: 'Einkauf', source_type: 'shopping', items: [{ id: 42, name: 'Äpfel', quantity: 3, unit: 'Stk.' }] },
+    { ...base, id: 2, title: 'Stadtpark', tags: ['Ausflug'], category: 'other', items: [] },
+    { ...base, id: 3, title: 'Tanken', source_type: 'mobility', source_id: 4, tags: [], category: 'mobility', items: [] },
+  )
+  data.mobility.push({ id: 4, trip_id: 1, date: base.date, title: 'Tanken', kind: 'fuel', notes: '',
+    tags: [], quantity: 10, done: true, paid: true, expense_id: 3, estimated_cost: 25, currency: 'EUR' })
+  await page.goto(origin + '/#finance')
+  const summary = page.getByRole('button', { name: /Verfügbar.*125,00/ })
+  await summary.tap()
+  await page.getByRole('button', { name: 'Budget ändern' }).waitFor()
+  await summary.tap()
+  await page.getByRole('button', { name: 'Tagfilter' }).tap()
+  await page.getByRole('button', { name: 'Nach Tags gruppieren' }).tap()
+  await page.getByRole('button', { name: 'Alle einklappen' }).tap()
+  const search = page.getByLabel('Ausgaben durchsuchen')
+  await search.fill('aepfel')
+  await page.getByText('Einkauf', { exact: true }).waitFor()
+  await search.fill('')
+  assert.equal(await page.locator('.ledger-entry').count(), 0)
+  await page.getByRole('button', { name: 'Alle aufklappen' }).tap()
+  await page.getByText('Stadtpark', { exact: true }).waitFor()
+  await page.goto(origin + '/#mobility')
+  await page.getByRole('button', { name: /Verkehrskosten.*25,00/ }).tap()
+  await page.getByRole('button', { name: 'Nur Tankstopps' }).tap()
+  assert.equal(await page.getByLabel('Alle Arten').inputValue(), 'fuel')
+  assert.match(await page.locator('.ledger-tank').innerText(), /2,50/)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth))
+})
+
+test('route filters keep the original sequence and places can be planned directly', async t => {
+  const { page, data } = await tripPage(t, 1360)
+  const place = { trip_id: 1, icon_type: 'emoji', icon: '🌲', category: 'Wald', address: 'Südhang',
+    lat: null, lon: null, description: '', tags: ['Draußen'], links: [] }
+  data.places.push(...['Berghütte', 'Bergsee', 'Waldweg'].map((title, i) => ({ ...place, title, id: i + 1 })))
+  for (const p of data.places.slice(0, 2)) {
+    const stop = { ...p, place_id: p.id, stage_id: null, variant_id: null, kind: p.id === 1 ? 'sleep' : 'sight',
+      position: p.id, date: '2026-07-01', time: null, end_date: null, saved: false, done: p.id === 1, notes: '' }
+    data.stops.push(stop)
+    data.visits.push(stop)
+  }
+  await page.goto(origin + '/#route')
+  const search = page.getByRole('combobox', { name: 'Route durchsuchen' })
+  await search.fill('see suedhang')
+  await page.getByRole('button', { name: 'Details zu Bergsee' }).waitFor()
+  assert.deepEqual(await page.locator('.rr-stop-symbol').allTextContents(), ['2'])
+  await page.getByRole('button', { name: 'Route filtern und gruppieren' }).click()
+  await page.getByLabel('Stopps anzeigen').selectOption('sleep')
+  await page.getByText('Keine passenden Orte').waitFor()
+  await page.getByRole('button', { name: 'Suche löschen' }).click()
+  await page.getByRole('button', { name: 'Details zu Berghütte' }).waitFor()
+  await page.getByRole('button', { name: 'Zurücksetzen' }).click()
+  await page.getByRole('button', { name: 'Nach Reisetag' }).click()
+  await page.locator('details.rr-day summary').click()
+  assert.equal(await page.locator('.rr-stop-info').first().isVisible(), false)
+  await page.getByRole('button', { name: 'Reihenfolge ändern' }).click()
+  await page.getByRole('button', { name: 'Bergsee nach oben' }).waitFor()
+  await page.goto(origin + '/#places')
+  await page.getByRole('combobox', { name: 'Gespeicherte Orte suchen' }).fill('waldweg draussen')
+  await page.getByRole('button', { name: 'Waldweg zur Route hinzufügen' }).click()
+  await page.getByRole('dialog', { name: 'Zur Route hinzufügen' }).getByText('Waldweg', { exact: true }).waitFor()
+})
+
+test('notebook task filter skips fenced examples and the journal finds a day by text and date', async t => {
+  const { page, data } = await tripPage(t)
+  data.notebook.topics.push({ id: 1, trip_id: 1, position: 0, parent_id: null, title: 'Anreise' })
+  const note = { topic_id: 1, trip_id: 1, revision: 1, position: 0 }
+  data.notebook.notes.push(
+    { ...note, id: 2, title: 'Tickets', body: '- [ ] Fähre buchen' },
+    { ...note, id: 3, title: 'Vorlage', body: '~~~\n- [ ] Beispiel\n~~~' },
+  )
+  const entry = { trip_id: 1, text: 'Am Fjord', stop_ids: [], media: [] }
+  data.journal_entries.push(
+    { ...entry, id: 4, title: 'Überfahrt', date: '2026-07-02' },
+    { ...entry, id: 5, title: 'Angekommen', date: '2026-07-03' },
+  )
+  await page.goto(origin + '/#notebook')
+  await page.getByRole('button', { name: /Offene Aufgaben.*1/ }).tap()
+  await page.getByText('1 Treffer').waitFor()
+  await page.getByLabel('Planungsheft durchsuchen').fill('anreise faehre')
+  await page.getByText('Tickets', { exact: true }).first().waitFor()
+  await page.goto(origin + '/#journal')
+  await page.getByLabel('Reisetagebuch durchsuchen').fill('fjord 02.07.2026')
+  await page.getByText('1 Eintrag an 1 Tag').waitFor()
+  await page.getByRole('article', { name: 'Überfahrt' }).waitFor()
+  await page.getByRole('button', { name: 'Suche beenden' }).tap()
+  await page.getByRole('button', { name: 'Nächste Tagesseite' }).tap()
+  await page.getByRole('article', { name: 'Angekommen' }).waitFor()
+})
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 768, height: 1024 }]) {
   test(`mobile navigation, map switch and expense at ${viewport.width}×${viewport.height}`, async t => {

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, CalendarDays, Check, MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
-import { api, dateLabel, localDate, Modal, type Trip } from './shared'
+import { api, dateLabel, localDate, Modal, money, type Trip, type TripData } from './shared'
+import { matchesSearch } from './search'
 
 export function tripStatus(trip: Trip) {
   const today = localDate()
@@ -35,34 +36,45 @@ export function TripChooser({
   create: () => void
   close: () => void
 }) {
+  const [query, setQuery] = useState('')
+  const visible = trips.filter(trip => matchesSearch(query, trip.name, trip.region, tripStatus(trip), tripDates(trip)))
+  const archived = visible.filter(trip => tripStatus(trip) === 'Abgeschlossen')
+  const active = visible.filter(trip => tripStatus(trip) !== 'Abgeschlossen')
+  function choice(trip: Trip) {
+    return (
+      <div className="trip-choice" key={trip.id}>
+        <button onClick={() => choose(trip.id)} className="trip-choice-main" aria-current={trip.id === selected || undefined}>
+          <span className="trip-symbol"><MapPin size={20} /></span>
+          <span>
+            <strong>{trip.name}</strong>
+            <small>{trip.region && trip.region + ' · '}{tripDates(trip)}</small>
+            <small>{tripStatus(trip)}{trip.is_demo ? ' · Beispielreise' : ''}</small>
+          </span>
+          {trip.id === selected ? <Check size={17} /> : <ArrowRight size={17} />}
+        </button>
+        <button className="btn-icon" title="Reise bearbeiten" aria-label={trip.name + ' bearbeiten'} onClick={() => edit(trip)}>
+          <Pencil size={16} />
+        </button>
+      </div>
+    )
+  }
   return (
     <Modal title="Meine Reisen" onClose={close}>
+      {trips.length > 3 && (
+        <label className="field trip-search">
+          <input type="search" aria-label="Reisen durchsuchen" placeholder="Reisename, Region oder Jahr"
+            value={query} onChange={event => setQuery(event.target.value)} />
+        </label>
+      )}
       <div className="trip-list">
-        {trips.map((trip) => (
-          <div className="trip-choice" key={trip.id}>
-            <button onClick={() => choose(trip.id)} className="trip-choice-main" aria-current={trip.id === selected || undefined}>
-              <span className="trip-symbol">
-                <MapPin size={20} />
-              </span>
-              <span>
-                <strong>{trip.name}</strong>
-                <small>
-                  {tripStatus(trip)} · {tripDates(trip)}
-                  {trip.is_demo ? ' · Beispielreise' : ''}
-                </small>
-              </span>
-              {trip.id === selected ? <Check size={17} /> : <ArrowRight size={17} />}
-            </button>
-            <button
-              className="btn-icon"
-              title="Reise bearbeiten"
-              aria-label={trip.name + ' bearbeiten'}
-              onClick={() => edit(trip)}
-            >
-              <Pencil size={16} />
-            </button>
-          </div>
-        ))}
+        {active.map(choice)}
+        {archived.length > 0 && (
+          <details className="trip-archive" open={Boolean(query.trim()) || !active.length || archived.some(t => t.id === selected)}>
+            <summary>Vergangene Reisen ({archived.length})</summary>
+            {archived.map(choice)}
+          </details>
+        )}
+        {!visible.length && <p role="status">Keine Reise gefunden.</p>}
       </div>
       <div className="actions">
         <button className="btn btn-primary" onClick={create}>
@@ -70,6 +82,48 @@ export function TripChooser({
           Neue Reise
         </button>
       </div>
+    </Modal>
+  )
+}
+export function BudgetEditor({ data, close, saved }: { data: TripData; close: () => void; saved: () => Promise<void> }) {
+  const { trip, expenses } = data
+  const [value, setValue] = useState(String(trip.budget))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const committed = expenses.reduce((sum, expense) => sum + Math.round(expense.base_amount * 100), 0)
+  const available = (Math.round(Number(value) * 100) - committed) / 100
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    try {
+      await api('/api/trips/' + trip.id, 'PATCH', { budget: Number(value) })
+      await saved()
+    } catch (reason) {
+      setError((reason as Error).message)
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal title="Reisebudget ändern" onClose={() => { if (!busy) close() }}>
+      <form onSubmit={submit}>
+        <label className="field">
+          Gesamtbudget ({trip.currency})
+          <input type="number" inputMode="decimal" min="0" step="0.01" value={value}
+            required onFocus={event => event.target.select()} onChange={event => setValue(event.target.value)} />
+        </label>
+        <div className="trip-budget-preview" aria-live="polite">
+          <span>Bezahlt und geplant <strong>{money(committed / 100, trip.currency)}</strong></span>
+          {value && <span className={available < 0 ? 'text-danger' : ''}>
+            {available < 0 ? 'Über Budget' : 'Verfügbar'} <strong>{money(Math.abs(available), trip.currency)}</strong>
+          </span>}
+        </div>
+        {error && <p role="alert" className="error">{error}</p>}
+        <div className="actions">
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>Abbrechen</button>
+          <button className="btn btn-primary" disabled={busy}>Budget speichern</button>
+        </div>
+      </form>
     </Modal>
   )
 }

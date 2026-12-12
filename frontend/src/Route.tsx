@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
+  ArrowUpDown,
   BedDouble,
   BookOpen,
   CalendarDays,
   Camera,
   Check,
-  ChevronRight,
   ExternalLink,
   Flag,
   GripVertical,
@@ -19,6 +19,7 @@ import {
   Plus,
   SlidersHorizontal,
   Trash2,
+  X,
 } from 'lucide-react'
 import {
   activeRoute,
@@ -31,6 +32,7 @@ import {
   type TripData,
 } from './shared'
 import { TagChips, useTagView } from './Tags'
+import ListSearch, { matchesSearch } from './modules/ListSearch'
 import StageManager from './StageManager'
 import Markdown from './Markdown'
 import RouteStageCard from './RouteStageCard'
@@ -84,6 +86,9 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
   const { target, open } = useNotebookNavigation()
   const [viewMode, setViewMode] = useState<'sequence' | 'days'>('sequence')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState<'all' | 'open' | 'visited' | 'sleep'>('all')
+  const [reorder, setReorder] = useState(false)
   const [focusRequest, setFocusRequest] = useState(0)
   const [editor, setEditor] = useState<EditorState | null>(null)
   const [remove, setRemove] = useState<Stop | null>(null)
@@ -114,11 +119,28 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
     setFocusRequest(n => n + 1)
   }
   const dismiss = () => setSelectedId(null)
-  const view = useTagView(route)
+  const statusItems = route.filter(stop => {
+    if (status === 'sleep') return stop.kind === 'sleep'
+    if (status === 'open') return !stop.done
+    if (status === 'visited') return stop.done
+    return true
+  })
+  const stageNames = new Map(data.stages.map(stage => [stage.id, stage.name]))
+  const view = useTagView(statusItems.filter(stop => matchesSearch(query,
+    stop.title, stop.address, stop.notes, kinds[stop.kind].title, ...stop.tags, stop.date,
+    stop.stage_id ? stageNames.get(stop.stage_id) : '',
+  )), route)
+  const filtered = view.active || status !== 'all' || Boolean(query.trim())
+  function resetFilters() {
+    dismiss()
+    view.resetTag()
+    setQuery('')
+    setStatus('all')
+  }
   const visibleIds = useMemo(() => new Set(view.filtered.map((stop) => stop.id)), [view.filtered])
   const daysView = viewMode === 'days' && !view.grouped
-  const canSort = !daysView && !view.grouped && !view.active
-  const byStage = !daysView && !view.grouped && data.stages.length > 0
+  const canSort = reorder && !daysView && !view.grouped && !filtered
+  const byStage = !daysView && !view.grouped && !filtered && data.stages.length > 0
   let sections = view.groups
   if (daysView) {
     const days = new Map<string, Stop[]>()
@@ -185,71 +207,24 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
         <div className="rr-stop-symbol" data-kind={stop.kind} aria-label={'Position ' + numbers.get(stop.id)}>
           {numbers.get(stop.id)}
         </div>
-        <div className="rr-stop-info">
-          <div className="rr-stop-overline">
-            <Icon size={12} aria-hidden="true" />
-            <span>{title}</span>
-            {stage && !byStage && <span>· {stage.name}</span>}
-            {!!stage?.variants.length && <span>· {branch?.name ?? 'Alle Varianten'}</span>}
-            <span aria-hidden="true">·</span>
-            <span>{stop.date ? dateLabel(stop.date) : 'Flexibel'}</span>
-            {stop.time && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{stop.time.slice(0, 5)} Uhr</span>
-              </>
-            )}
-          </div>
-          <button className="rr-stop-title" aria-pressed={selectedId === stop.id} onClick={() => openListVisit(stop)}>
-            {stop.title}
-          </button>
-          {stop.address && (
-            <div className="rr-stop-address">
-              <MapPin size={12} aria-hidden="true" />
-              {stop.address}
-            </div>
-          )}
-          {stop.kind === 'sleep' && stop.end_date && <small>Bis {dayLabel(stop.end_date)}</small>}
-          <TagChips tags={stop.tags} />
-          {stop.done && (
-            <button className="rr-journal-action" onClick={() => onJournal(stop)}>
-              <BookOpen size={13} /> Ins Tagebuch schreiben
+        <button className="rr-stop-info" aria-label={'Details zu ' + stop.title}
+          aria-pressed={selectedId === stop.id} onClick={() => openListVisit(stop)}>
+          <strong className="rr-stop-title">{stop.title}</strong>
+          <span className="rr-stop-overline">
+            <Icon size={13} aria-label={title} />
+            {daysView ? title : stop.date ? dateLabel(stop.date) : 'Flexibel'}
+            {stop.time && ' · ' + stop.time.slice(0, 5)}
+          </span>
+          {stop.kind === 'sleep' && stop.end_date && <small>Bis {dateLabel(stop.end_date)}</small>}
+          {stage && !byStage && <small>{stage.name}</small>}
+          {branch && <small>{branch.name}</small>}
+        </button>
+        <div className="rr-stop-actions">
+          {stop.done && !canSort && (
+            <button className="rr-write" onClick={() => onJournal(stop)}
+              aria-label={stop.title + ' ins Tagebuch schreiben'} title="Ins Tagebuch schreiben">
+              <BookOpen size={16} />
             </button>
-          )}
-        </div>
-        <div className="rr-row-tools">
-          {canSort && siblings.length > 1 && (
-            <div className="rr-order-tools">
-              <button
-                disabled={working || index === 0}
-                title="Stopp nach oben"
-                aria-label={stop.title + ' nach oben'}
-                onClick={() => move(stop, siblings[index - 1], siblings)}
-              >
-                <ArrowUp size={14} />
-              </button>
-              <span
-                className="rr-grip"
-                draggable={!working}
-                title="An eine andere Routenposition ziehen"
-                onDragStart={(e) => {
-                  setDragging(stop.id)
-                  e.dataTransfer.effectAllowed = 'move'
-                  e.dataTransfer.setData('text/plain', String(stop.id))
-                }}
-                onDragEnd={() => setDragging(null)}
-              >
-                <GripVertical size={15} />
-              </span>
-              <button
-                disabled={working || index === siblings.length - 1}
-                title="Stopp nach unten"
-                aria-label={stop.title + ' nach unten'}
-                onClick={() => move(stop, siblings[index + 1], siblings)}
-              >
-                <ArrowDown size={14} />
-              </button>
-            </div>
           )}
           <button
             className={'rr-done' + (stop.done ? ' checked' : '')}
@@ -259,17 +234,42 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
             disabled={working}
             onClick={() => toggleVisited(stop)}
           >
-            <Check size={13} />
-          </button>
-          <button
-            className="rr-row-open"
-            title="Besuchsdetails"
-            aria-label={'Details zu ' + stop.title}
-            onClick={() => openListVisit(stop)}
-          >
-            <ChevronRight size={17} />
+            <span><Check size={14} /></span>
           </button>
         </div>
+        {canSort && siblings.length > 1 && (
+          <div className="rr-order-tools">
+            <button
+              disabled={working || index === 0}
+              title="Stopp nach oben"
+              aria-label={stop.title + ' nach oben'}
+              onClick={() => move(stop, siblings[index - 1], siblings)}
+            >
+              <ArrowUp size={14} />
+            </button>
+            <span
+              className="rr-grip"
+              draggable={!working}
+              title="An eine andere Routenposition ziehen"
+              onDragStart={(e) => {
+                setDragging(stop.id)
+                e.dataTransfer.effectAllowed = 'move'
+                e.dataTransfer.setData('text/plain', String(stop.id))
+              }}
+              onDragEnd={() => setDragging(null)}
+            >
+              <GripVertical size={15} />
+            </span>
+            <button
+              disabled={working || index === siblings.length - 1}
+              title="Stopp nach unten"
+              aria-label={stop.title + ' nach unten'}
+              onClick={() => move(stop, siblings[index + 1], siblings)}
+            >
+              <ArrowDown size={14} />
+            </button>
+          </div>
+        )}
       </article>
     )
   }
@@ -362,8 +362,8 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
           <header className="rr-page-lead">
             <div>
               <h1>Routenplanung</h1>
-              <p>{route.length} {route.length === 1 ? 'Stopp' : 'Stopps'} · {data.stages.length}{' '}
-                {data.stages.length === 1 ? 'Etappe' : 'Etappen'}</p>
+              <p>{route.length ? `${route.filter(stop => stop.done).length} von ${route.length} besucht` : 'Noch keine Stopps'}
+                {data.stages.length > 0 && ` · ${data.stages.length} ${data.stages.length === 1 ? 'Etappe' : 'Etappen'}`}</p>
             </div>
             <div className="rr-route-actions">
               <button className="btn btn-primary" onClick={() => create()}>
@@ -373,16 +373,36 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
                 onClick={() => setManageStages(true)}>
                 <Layers3 size={15} /> Etappen
               </button>
+              {route.length > 1 && (
+                <button className="btn-icon rr-sort-toggle" title={canSort ? 'Sortieren beenden' : 'Reihenfolge ändern'}
+                  aria-label={canSort ? 'Sortieren beenden' : 'Reihenfolge ändern'} aria-pressed={canSort}
+                  onClick={() => {
+                    resetFilters()
+                    setViewMode('sequence')
+                    view.setGrouped(false)
+                    setFiltersOpen(false)
+                    setReorder(!canSort)
+                  }}>
+                  {canSort ? <Check size={17} /> : <ArrowUpDown size={17} />}
+                </button>
+              )}
             </div>
           </header>
           {(route.length > 0 || data.stages.length > 0) && (
             <div className="rr-view-options">
+              <ListSearch query={query} items={statusItems.filter(view.matchesTag)} title={stop => stop.title}
+                label="Route durchsuchen" placeholder="Stopp, Etappe oder Tag"
+                onQueryChange={text => { dismiss(); setQuery(text); setReorder(false) }} />
+              <button className={'btn-icon rr-filter-toggle' + (view.active || status !== 'all' || view.grouped ? ' enabled' : '')}
+                aria-label="Route filtern und gruppieren" title="Route filtern und gruppieren"
+                aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+                <SlidersHorizontal size={17} />
+              </button>
               <div className="rr-sequence-toggle" role="group" aria-label="Reiseverlauf anzeigen">
                 <button
                   className={!daysView && !view.grouped ? 'active' : ''}
                   aria-pressed={!daysView && !view.grouped}
-                  disabled={view.grouped}
-                  onClick={() => setViewMode('sequence')}
+                  onClick={() => { view.setGrouped(false); setViewMode('sequence'); setReorder(false) }}
                 >
                   <List size={14} />
                   Routenfolge
@@ -390,37 +410,50 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
                 <button
                   className={daysView ? 'active' : ''}
                   aria-pressed={daysView}
-                  disabled={view.grouped}
-                  onClick={() => setViewMode('days')}
+                  onClick={() => { view.setGrouped(false); setViewMode('days'); setReorder(false) }}
                 >
                   <CalendarDays size={14} />
                   Nach Reisetag
                 </button>
               </div>
-              <button className={'btn-icon rr-filter-toggle' + (view.active || view.grouped ? ' enabled' : '')}
-                aria-label="Route filtern und gruppieren" title="Route filtern und gruppieren"
-                aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
-                <SlidersHorizontal size={16} />
-              </button>
-              {filtersOpen && <div className="rr-tag-options" onChange={dismiss}>{view.controls}</div>}
+              {filtersOpen && (
+                <div className="rr-tag-options" onChange={dismiss} onClick={() => setReorder(false)}>
+                  <select className="rr-status-filter" aria-label="Stopps anzeigen" value={status}
+                    onChange={event => { setStatus(event.target.value as typeof status); setReorder(false) }}>
+                    <option value="all">Alle Stopps</option>
+                    <option value="open">Noch offen</option>
+                    <option value="visited">Besucht</option>
+                    <option value="sleep">Schlafplätze</option>
+                  </select>
+                  {view.hasTags && view.controls}
+                </div>
+              )}
+              {filtered && (
+                <div className="rr-filter-summary">
+                  <span role="status">{view.filtered.length} von {route.length} Stopps</span>
+                  <button className="text-link" onClick={resetFilters}><X size={14} /> Zurücksetzen</button>
+                </div>
+              )}
             </div>
           )}
           <div className="rr-itinerary-scroll">
-            {!canSort && route.length > 1 && (
-              <p className="rr-reorder-hint">Zum Umsortieren die ungefilterte Routenfolge öffnen.</p>
+            {canSort && (
+              <div className="rr-filter-summary">
+                <span>{byStage ? 'Innerhalb der Etappe verschieben' : 'Stopps verschieben'}</span>
+                <button className="text-link" onClick={() => setReorder(false)}>Fertig</button>
+              </div>
             )}
-            {byStage && (!view.active || view.filtered.length > 0) ? (
+            {byStage ? (
               <>
                 {data.stages.map((stage) => {
                   const items = view.filtered.filter((stop) => stop.stage_id === stage.id)
-                  if (!items.length && view.active) return null
                   return (
                     <RouteStageCard
                       key={stage.id}
                       stage={stage}
                       count={items.length}
                       stops={allStops}
-                      showAlternatives={!view.active}
+                      showAlternatives
                       working={working}
                       onSwitch={(variantId) => {
                         const path =
@@ -472,22 +505,20 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
             ) : view.filtered.length === 0 ? (
               <div className="rr-empty">
                 <h2>Keine passenden Orte</h2>
-                <p>Wähle ein anderes Schlagwort oder zeige alle Orte an.</p>
+                <p>Ändere die Suche oder setze die Filter zurück.</p>
               </div>
             ) : (
-              sections.map(({ key, label, items }) => (
-                <div className="rr-day" key={key}>
-                  {label && (
-                    <h2>
-                      {daysView && <CalendarDays size={16} />}
-                      {label}
-                    </h2>
-                  )}
-                  <div className="rr-day-stops">
-                    {items.map((stop, index) => renderStop(stop, items, index))}
-                  </div>
+              sections.map(({ key, label, items }) => {
+                const stops = <div className="rr-day-stops">
+                  {items.map((stop, index) => renderStop(stop, items, index))}
                 </div>
-              ))
+                return label ? (
+                  <details className="rr-day" key={key + query + status} open>
+                    <summary>{daysView && <CalendarDays size={16} />} {label} <small>{items.length}</small></summary>
+                    {stops}
+                  </details>
+                ) : <div className="rr-day" key={key}>{stops}</div>
+              })
             )}
           </div>
         </aside>

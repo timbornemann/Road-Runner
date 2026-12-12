@@ -1,4 +1,4 @@
-.purchase-search {
+.list-search {
   position: relative;
   min-width: 0;
   display: flex;
@@ -6,32 +6,32 @@
   gap: 9px;
   padding-left: 12px;
   background: white;
-  color: var(--mod-muted);
+  color: var(--muted);
   border: 1px solid #cdd7cd;
   border-radius: 9px;
 }
-.purchase-search:focus-within {
-  border-color: var(--mod-deep);
+.list-search:focus-within {
+  border-color: var(--green);
   box-shadow: 0 0 0 3px #295a401f;
 }
-.purchase-search input {
+.list-search input {
   min-width: 0;
   flex: 1;
   height: 42px;
   border: 0;
   background: transparent;
-  color: var(--mod-ink);
+  color: var(--ink);
   font: inherit;
   font-size: max(1rem, 16px);
   padding: 0 4px 0 0;
 }
-.purchase-search input:focus-visible {
+.list-search input:focus-visible {
   outline: none;
 }
-.purchase-search input::placeholder {
+.list-search input::placeholder {
   color: #64736a;
 }
-.purchase-search button {
+.list-search button {
   display: grid;
   place-items: center;
   width: 44px;
@@ -39,10 +39,10 @@
   margin: -1px -1px -1px 0;
   border: 0;
   border-radius: 8px;
-  color: var(--mod-deep);
+  color: var(--green);
   background: transparent;
 }
-.purchase-suggestions {
+.list-suggestions {
   position: absolute;
   z-index: 8;
   inset: calc(100% + 5px) -1px auto;
@@ -53,12 +53,12 @@
   overflow: auto;
   overscroll-behavior: contain;
   border-radius: 10px;
-  border: 1px solid var(--mod-line);
+  border: 1px solid var(--line);
   background: white;
   box-shadow: 0 8px 24px #163b3224;
-  color: var(--mod-ink);
+  color: var(--ink);
 }
-.purchase-suggestions li {
+.list-suggestions li {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -69,16 +69,16 @@
   font-size: 0.94rem;
   overflow-wrap: anywhere;
 }
-.purchase-suggestions li svg,
-.purchase-suggestions li small {
-  color: var(--mod-deep);
+.list-suggestions li svg,
+.list-suggestions li small {
+  color: var(--green);
 }
-.purchase-suggestions li span {
+.list-suggestions li span {
   flex: 1;
   min-width: 0;
 }
-.purchase-suggestions li[aria-selected="true"],
-.purchase-suggestions li:hover,
-.purchase-search button:hover {
-  background: var(--mod-soft);
+.list-suggestions li[aria-selected="true"],
+.list-suggestions li:hover,
+.list-search button:hover {
+  background: #edf2e9;
 }

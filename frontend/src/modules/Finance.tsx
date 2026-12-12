@@ -1,32 +1,25 @@
 import { useState } from 'react'
-import { TagChips, TagEditor, tripTags } from '../Tags'
+import { TagEditor, tripTags, useTagView } from '../Tags'
+import ListSearch, { matchesSearch } from './ListSearch'
+import { LedgerFilter, LedgerLink, LedgerRow, LedgerSummary } from './Ledger'
 import TaggedList from './TaggedList'
 import {
-  Banknote,
-  CalendarClock,
-  Check,
+  Plus,
+  X,
+  ChevronDown,
   CircleDollarSign,
   Pencil,
   ReceiptText,
-  Trash2,
-  Wallet,
   type LucideIcon,
   ShoppingBag,
-  Fuel,
   BedDouble,
   CarFront,
   Utensils,
 } from 'lucide-react'
 import {
-  Card,
   Field,
-  Header,
-  IconButton,
-  Metric,
   Modal,
-  Row,
   Select,
-  Status,
   Tabs,
   categories,
   dayNow,
@@ -43,15 +36,14 @@ const categoryIcons: Record<string, LucideIcon> = {
   purchase: ShoppingBag,
   lodging: BedDouble,
 }
-type Editor = { item?: Expense; pay?: boolean }
 
-function ExpenseForm({ item, pay, onClose }: Editor & { onClose: () => void }) {
+function ExpenseForm({ item, onClose }: { item?: Expense; onClose: () => void }) {
   const { data, save } = useTrip()
   const base = data.trip.currency
   const [title, setTitle] = useState(item?.title ?? '')
-  const [date, setDate] = useState(pay ? dayNow() : item?.date || dayNow())
+  const [date, setDate] = useState(item?.date || dayNow())
   const [category, setCategory] = useState(item?.category || 'other')
-  const [status, setStatus] = useState<string>(pay ? 'paid' : item?.status || 'paid')
+  const [status, setStatus] = useState<string>(item?.status || 'paid')
   const [tags, setTags] = useState(item?.tags ?? [])
   const [notes, setNotes] = useState(item?.notes || '')
   const [amount, setAmount] = useState(paymentValue(base, item?.amount, item?.currency, item?.exchange_rate))
@@ -66,10 +58,9 @@ function ExpenseForm({ item, pay, onClose }: Editor & { onClose: () => void }) {
   }
   return (
     <Modal
-      title={pay ? 'Zahlung bestätigen' : item ? 'Buchung bearbeiten' : 'Ausgabe erfassen'}
+      title={item ? 'Buchung bearbeiten' : 'Ausgabe erfassen'}
       onClose={onClose}
       onSubmit={submit}
-      save={pay ? 'Als bezahlt speichern' : 'Speichern'}
     >
       <div className="rr-m-grid">
         <Field full label="Bezeichnung">
@@ -126,134 +117,189 @@ function ExpenseForm({ item, pay, onClose }: Editor & { onClose: () => void }) {
   )
 }
 
+function PaymentForm({ item, onClose }: { item: Expense; onClose: () => void }) {
+  const { data, save } = useTrip()
+  const base = data.trip.currency
+  const [date, setDate] = useState(dayNow())
+  const [value, setValue] = useState(() => paymentValue(base, item.amount, item.currency, item.exchange_rate))
+  async function submit() {
+    await save(`expenses/${item.id}`, 'PATCH', {
+      ...paymentBody(value, base), date, status: 'paid',
+    }, 'Zahlung bestätigt.')
+    onClose()
+  }
+  return (
+    <Modal title="Zahlung bestätigen" save="Als bezahlt speichern" onSubmit={submit} onClose={onClose}>
+      <div className="rr-m-grid">
+        <p className="ledger-payment-name">{item.title}</p>
+        <MoneyFields value={value} base={base} onChange={setValue} label="Tatsächlicher Betrag" />
+        <Field label="Bezahlt am" full>
+          <input type="date" required value={date} onChange={event => setDate(event.target.value)} />
+        </Field>
+      </div>
+    </Modal>
+  )
+}
+
+function BudgetSummary({ onEditTrip, category, onCategory }: {
+  onEditTrip: () => void
+  category: string
+  onCategory: (key: string) => void
+}) {
+  const { data } = useTrip()
+  const [showCategories, setShowCategories] = useState(false)
+  const { budget, currency } = data.trip
+  const total = Math.round(budget * 100)
+  const sums = { planned: 0, paid: 0 }
+  const breakdown = new Map<string, number>()
+  for (const e of data.expenses) {
+    const cents = Math.round(e.base_amount * 100)
+    sums[e.status] += cents
+    breakdown.set(e.category, (breakdown.get(e.category) ?? 0) + cents)
+  }
+  const used = sums.paid + sums.planned
+  const available = total - used
+  const amount = (cents: number) => moneyLabel(cents / 100, currency)
+  const scale = Math.max(total, used, 1)
+  return (
+    <LedgerSummary label={available < 0 ? 'Über Budget' : 'Verfügbar'} value={amount(Math.abs(available))}>
+      <section className="ledger-box">
+        <div className="ledger-heading">
+          <h2>Reisebudget</h2>
+          <button type="button" className="ledger-link" aria-label="Budget ändern" onClick={onEditTrip}>
+            <Pencil size={14} /> Ändern
+          </button>
+        </div>
+        <strong className="ledger-total">{amount(total)}</strong>
+        <div className="rr-m-track" aria-hidden>
+          <span style={{ width: sums.paid / scale * 100 + '%' }} />
+          <i style={{ width: sums.planned / scale * 100 + '%' }} />
+        </div>
+        <dl className="ledger-stats">
+          <div><dt><i className="ledger-dot paid" />Bereits bezahlt</dt><dd>{amount(sums.paid)}</dd></div>
+          <div><dt><i className="ledger-dot" />Noch geplant</dt><dd>{amount(sums.planned)}</dd></div>
+          <div className={available < 0 ? 'ledger-balance over' : 'ledger-balance'}>
+            <dt>{available < 0 ? 'Über Budget' : 'Verfügbar'}</dt>
+            <dd>{amount(Math.abs(available))}</dd>
+          </div>
+        </dl>
+      </section>
+      {breakdown.size > 0 && (
+        <section className="ledger-box ledger-breakdown">
+          <h2>Kosten je Kategorie</h2>
+          <button type="button" className="ledger-breakdown-toggle" aria-expanded={showCategories}
+            onClick={() => setShowCategories(!showCategories)}>
+            Kosten je Kategorie <ChevronDown size={16} aria-hidden />
+          </button>
+          <p>Bezahlt und geplant</p>
+          {[...breakdown].sort((a, b) => b[1] - a[1]).map(([key, cost]) => (
+            <button type="button" key={key} aria-pressed={category === key}
+              onClick={() => { onCategory(category === key ? '' : key); setShowCategories(false) }}>
+              <span>{categories[key] ?? key}</span>
+              <strong>{amount(cost)}</strong>
+              <span aria-hidden className="ledger-share"><i style={{width: cost / Math.max(1, used) * 100 + '%'}} /></span>
+            </button>
+          ))}
+        </section>
+      )}
+    </LedgerSummary>
+  )
+}
+
 export default function Finance({
-  startExpense,
-  onHandled,
+  startExpense, onHandled, onEditTrip,
 }: {
   startExpense: boolean
   onHandled: () => void
+  onEditTrip: () => void
 }) {
   const { data, save } = useTrip()
   const [filter, setFilter] = useState<'all' | 'planned' | 'paid'>('all')
-  const [editor, setEditor] = useState<Editor | null>(null)
+  const [category, setCategory] = useState('')
+  const [query, setQuery] = useState('')
+  const [editor, setEditor] = useState<Expense | 'new' | null>(null)
+  const [payment, setPayment] = useState<Expense | null>(null)
   const [remove, setRemove] = useState<Expense | null>(null)
   const base = data.trip.currency
-  const paid = data.expenses.reduce((n, e) => n + (e.status === 'paid' ? e.base_amount : 0), 0)
-  const planned = data.expenses.reduce((n, e) => n + (e.status === 'planned' ? e.base_amount : 0), 0)
-  const remaining = data.trip.budget - paid - planned
-  const total = data.trip.budget
-  const visible = data.expenses
-    .filter((e) => filter === 'all' || filter === e.status)
-    .slice()
-    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.id - a.id)
-  const booked = Math.min(100, Math.max(0, total > 0 ? (paid / total) * 100 : 0))
-  const reserved = Math.min(100 - booked, Math.max(0, total > 0 ? (planned / total) * 100 : 0))
+  const options = { ...categories }
+  for (const e of data.expenses) options[e.category] ??= e.category
+  const entries = data.expenses
+    .filter(e => (!category || e.category === category) && (filter === 'all' || filter === e.status))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)
+  const visible = !query.trim() ? entries : entries.filter(e => matchesSearch(query, e.title, e.notes, options[e.category], e.date,
+    todayLabel(e.date), e.currency, String(e.amount), moneyLabel(e.amount, e.currency),
+    ...e.tags, ...(e.items ?? []).map(line => line.name)))
+  const view = useTagView(visible, data.expenses)
+  const filtered = Boolean(query.trim() || category || filter !== 'all' || view.active)
   const close = () => {
     setEditor(null)
     if (startExpense) onHandled()
   }
   return (
-    <div className="rr-module">
-      <Header
-        title="Finanzen"
-        description="Dein Budget, geplante Kosten und Zahlungen für diese Reise."
-        action="Ausgabe erfassen"
-        onAction={() => setEditor({})}
-      />
-      <div className="rr-m-summary">
-        <div className="rr-m-metrics">
-          <Metric icon={Banknote} label="Bereits bezahlt" value={moneyLabel(paid, base)} />
-          <Metric icon={CalendarClock} label="Noch geplant" value={moneyLabel(planned, base)} />
-          <Metric icon={Wallet} label="Nach Planung verfügbar" value={moneyLabel(remaining, base)} />
+    <div className="rr-module ledger">
+      <header className="rr-m-header">
+        <h1>Finanzen</h1>
+        <button className="rr-m-button primary" type="button" aria-label="Ausgabe erfassen" onClick={() => setEditor('new')}>
+          <Plus size={18} /> <span>Ausgabe<span className="ledger-wide"> erfassen</span></span>
+        </button>
+      </header>
+      <BudgetSummary onEditTrip={onEditTrip} category={category} onCategory={setCategory} />
+      <section className="rr-m-card ledger-list" aria-label="Ausgabenbuch">
+        <div className="ledger-toolbar">
+          <ListSearch items={entries.filter(view.matchesTag)} query={query} onQueryChange={setQuery} label="Ausgaben durchsuchen"
+            placeholder="Buchung, Artikel, Tag …" title={item => item.title} />
+          <LedgerFilter label="Alle Kategorien" options={options} value={category} onChange={setCategory} />
         </div>
-        <section className="rr-m-budget">
-          <div>
-            <strong>Reisebudget</strong>
-            <span>{moneyLabel(total, base)}</span>
-          </div>
-          <div className="rr-m-track" aria-hidden="true">
-            <span style={{ width: `${booked}%` }} />
-            <i style={{ width: `${reserved}%` }} />
-          </div>
-          <small>{moneyLabel(paid + planned, base)} durch Buchungen belegt</small>
-        </section>
-      </div>
-      <Card
-        title="Ausgabenbuch"
-        action={
-          <Tabs
-            value={filter}
-            onChange={setFilter}
-            tabs={[
-              { value: 'all', label: 'Alle' },
-              { value: 'planned', label: 'Geplant' },
-              { value: 'paid', label: 'Bezahlt' },
-            ]}
-          />
-        }
-      >
-        <TaggedList
-          items={visible}
-          emptyIcon={ReceiptText}
-          emptyText={
-            filter === 'all'
-              ? 'Hier erscheinen deine Ausgaben und geplanten Kosten.'
-              : 'Keine Buchungen mit diesem Status.'
-          }
-        >
-          {(e) => (
-            <Row
-              key={e.id}
-              target={{kind: 'expense', id: e.id}}
-              icon={categoryIcons[e.category] ?? (e.source_type === 'mobility' ? Fuel : CircleDollarSign)}
-              title={e.title}
-              notes={e.notes}
-              sub={`${todayLabel(e.date)} · ${categories[e.category] ?? e.category}`}
-              amount={moneyLabel(e.base_amount, base)}
-              detail={e.currency !== base ? moneyLabel(e.amount, e.currency) : undefined}
-              actions={
-                <>
-                  {e.status === 'planned' && (
-                    <IconButton
-                      icon={Check}
-                      label={`${e.title} bezahlen`}
-                      caption="Bezahlen"
-                      onClick={() => setEditor({ item: e, pay: true })}
-                    />
-                  )}
-                  <IconButton
-                    icon={Pencil}
-                    label={`${e.title} bearbeiten`}
-                    onClick={() => setEditor({ item: e })}
-                  />
-                  <IconButton
-                    icon={Trash2}
-                    label={`${e.title} löschen`}
-                    onClick={() => setRemove(e)}
-                    danger
-                  />
-                </>
-              }
-            >
-              <Status done={e.status === 'paid'} />
-              <TagChips tags={e.tags} />
-            </Row>
+        <div className="ledger-filters">
+          <Tabs value={filter} onChange={setFilter} tabs={[
+            { value: 'all', label: 'Alle' },
+            { value: 'planned', label: 'Geplant' },
+            { value: 'paid', label: 'Bezahlt' },
+          ]} />
+          {filtered && (
+            <button className="ledger-link" type="button"
+              onClick={() => { setCategory(''); setQuery(''); setFilter('all'); view.resetTag() }}>
+              <X size={14} /> Zurücksetzen
+            </button>
+          )}
+        </div>
+        <TaggedList view={view} query={query} emptyIcon={ReceiptText}
+          emptyText={filtered ? 'Keine passenden Buchungen gefunden.' : 'Hier erscheinen deine Ausgaben und geplanten Kosten.'}>
+          {e => (
+            <LedgerRow key={e.id} item={e} kind="expense" icon={categoryIcons[e.category] ?? CircleDollarSign}
+              subtitle={`${todayLabel(e.date)} · ${options[e.category]}`} amount={moneyLabel(e.base_amount, base)}
+              status={e.status === 'paid' ? 'Bezahlt' : 'Geplant'} paid={e.status === 'paid'}
+              action={e.status === 'planned' ? {
+                label: 'bezahlen', caption: 'Bezahlen', onClick: () => setPayment(e),
+              } : undefined}
+              onEdit={() => setEditor(e)} onRemove={() => setRemove(e)}>
+              <p>{e.status === 'paid' ? 'Bezahlt am ' : 'Geplant für den '}{todayLabel(e.date)}</p>
+              {e.currency !== base && <p>
+                {moneyLabel(e.amount, e.currency)} · 1 {e.currency} = {e.exchange_rate.toLocaleString('de-DE', { maximumFractionDigits: 10 })} {base}
+              </p>}
+              {e.source_type === 'mobility' && e.source_id &&
+                <LedgerLink kind="mobility" id={e.source_id}>Im Fahrtenbuch öffnen</LedgerLink>}
+              {e.source_type === 'purchases' && e.source_id &&
+                <LedgerLink kind="purchase" id={e.source_id}>Anschaffung öffnen</LedgerLink>}
+              {!!e.items?.length && <div className="rr-m-receipt">
+                {e.items.map(line =>
+                  <p key={line.id}><span>{line.name}</span><span>{qty(line.quantity)} {line.unit}</span></p>)}
+              </div>}
+            </LedgerRow>
           )}
         </TaggedList>
-      </Card>
-      {(editor || startExpense) && <ExpenseForm item={editor?.item} pay={editor?.pay} onClose={close} />}{' '}
+      </section>
+      {(editor || startExpense) && <ExpenseForm item={editor && editor !== 'new' ? editor : undefined} onClose={close} />}
+      {payment && <PaymentForm item={payment} onClose={() => setPayment(null)} />}
       {remove && (
-        <Modal
-          title="Buchung löschen?"
-          save="Löschen"
-          danger
-          onClose={() => setRemove(null)}
+        <Modal title="Buchung löschen?" save="Löschen" danger onClose={() => setRemove(null)}
           onSubmit={async () => {
             await save(`expenses/${remove.id}`, 'DELETE', undefined, 'Buchung gelöscht.')
             setRemove(null)
-          }}
-        >
+          }}>
           <p>„{remove.title}“ aus dem Ausgabenbuch entfernen?</p>
+          {(remove.source_type === 'mobility' || remove.source_type === 'purchases') &&
+            <p>Der verknüpfte Eintrag bleibt erhalten, sein Preis wird entfernt.</p>}
         </Modal>
       )}
     </div>

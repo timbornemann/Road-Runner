@@ -9,11 +9,12 @@ import {
   MapPinPlus,
   Minimize,
   Plus,
-  Search,
+  Route as RouteIcon,
   SlidersHorizontal,
   X,
 } from 'lucide-react'
 import { api, Modal, type Place, type TripData } from './shared'
+import ListSearch, { matchesSearch } from './modules/ListSearch'
 import PlaceMapDetails from './PlaceMapDetails'
 import MapPaneSwitcher from './MapPaneSwitcher'
 import { useCompactLayout } from './viewport'
@@ -79,22 +80,29 @@ export default function Places({ data, reload, notify, initialPlaceId, onOpenVis
     () => Array.from(new Set(data.places.flatMap((p) => p.tags))).sort((a, b) => a.localeCompare(b, 'de')),
     [data.places],
   )
-  const filtered = useMemo(() => {
-    const text = query.trim().toLocaleLowerCase('de')
+  const visited = useMemo(() => new Set(data.visits.filter(v => v.done).map(v => v.place_id)), [data.visits])
+  const scoped = useMemo(() => {
     return data.places
       .filter(
         (p) =>
           (!category || p.category === category) &&
           (!tag || p.tags.includes(tag)) &&
-          (!planned || used.has(p.id) === (planned === 'yes')) &&
-          (!text ||
-            [p.title, p.category, p.address, p.description, ...p.tags]
-              .join(' ')
-              .toLocaleLowerCase('de')
-              .includes(text)),
+          (!planned || (planned === 'visited' ? visited.has(p.id)
+            : planned === 'unplaced' ? p.lat === null || p.lon === null
+            : used.has(p.id) === (planned === 'yes'))),
       )
       .sort((a, b) => a.title.localeCompare(b.title, 'de'))
-  }, [data.places, category, tag, planned, query, used])
+  }, [data.places, category, tag, planned, visited, used])
+  const filtered = useMemo(() => scoped.filter(p =>
+    matchesSearch(query, p.title, p.category, p.address, p.description, ...p.tags)), [scoped, query])
+  const hasFilters = Boolean(category || tag || planned || query.trim())
+  function reset() {
+    dismiss()
+    setQuery('')
+    setCategory('')
+    setPlanned('')
+    setTag('')
+  }
   const mapResults = useMemo(
     () => (source === 'discover' ? results.filter((r) => !osmPlaces.has(geoKey(r))) : []),
     [source, results, osmPlaces],
@@ -243,19 +251,9 @@ export default function Places({ data, reload, notify, initialPlaceId, onOpenVis
           {source === 'own' ? (
             <>
               <div className="pl-tools">
-                <label className="pl-search">
-                  <Search size={16} />
-                  <input
-                    type="search"
-                    aria-label="Gespeicherte Orte suchen"
-                    placeholder="Gespeicherte Orte suchen"
-                    value={query}
-                    onChange={(e) => {
-                      dismiss()
-                      setQuery(e.target.value)
-                    }}
-                  />
-                </label>
+                <ListSearch items={scoped} query={query} title={place => place.title}
+                  label="Gespeicherte Orte suchen" placeholder="Ort, Adresse oder Tag"
+                  onQueryChange={text => { dismiss(); setQuery(text) }} />
                 <button
                   className={
                     'btn-icon pl-filter-button' + (filters || category || tag || planned ? ' active' : '')
@@ -314,30 +312,46 @@ export default function Places({ data, reload, notify, initialPlaceId, onOpenVis
                       <option value="">Alle Orte</option>
                       <option value="yes">Bereits eingeplant</option>
                       <option value="no">Noch offen</option>
+                      <option value="visited">Besucht</option>
+                      <option value="unplaced">Ohne Position</option>
                     </select>
                   </label>
                 </div>
               )}
+              {hasFilters && (
+                <div className="pl-match-summary">
+                  <span role="status">{filtered.length} von {data.places.length} Orten</span>
+                  <button className="text-link" onClick={reset}><X size={14} /> Filter zurücksetzen</button>
+                </div>
+              )}
               <div className="pl-items" aria-label="Gespeicherte Orte">
                 {filtered.map((p) => (
-                  <button
-                    className="pl-item"
-                    key={p.id}
-                    aria-pressed={selected === p.id}
-                    onClick={() => showPlace(p)}
-                  >
-                    <span className="pl-item-symbol">
-                      <PlaceGlyph value={p.icon} type={p.icon_type} icons={icons} />
-                    </span>
-                    <span>
-                      <strong>{p.title}</strong>
-                      <small>
-                        {p.category}
-                        {p.lat === null ? ' · Ohne Position' : used.has(p.id) ? ' · Eingeplant' : ''}
-                      </small>
-                    </span>
-                    <ChevronRight size={14} />
-                  </button>
+                  <div className="pl-collection-row" key={p.id}>
+                    <button
+                      className="pl-item"
+                      aria-pressed={selected === p.id}
+                      onClick={() => showPlace(p)}
+                    >
+                      <span className="pl-item-symbol">
+                        <PlaceGlyph value={p.icon} type={p.icon_type} icons={icons} />
+                      </span>
+                      <span>
+                        <strong>{p.title}</strong>
+                        <small>
+                          {p.category}
+                          {visited.has(p.id) ? ' · Besucht' : used.has(p.id) ? ' · Eingeplant' : ''}
+                          {p.lat === null && ' · Ohne Position'}
+                        </small>
+                      </span>
+                      {used.has(p.id) && <ChevronRight size={14} />}
+                    </button>
+                    {!used.has(p.id) && (
+                      <button className="pl-add-visit" title="Zur Route hinzufügen"
+                        aria-label={p.title + ' zur Route hinzufügen'} onClick={() => setVisitPlace(p.id)}>
+                        <RouteIcon size={17} /><Plus size={12} />
+                      </button>
+                    )}
+                  </div>
                 ))}
                 {!filtered.length && (
                   <div className="pl-empty">
@@ -347,21 +361,9 @@ export default function Places({ data, reload, notify, initialPlaceId, onOpenVis
                         ? 'Keine Orte für diese Auswahl.'
                         : 'Deine Sammlung ist noch leer.'}
                     </p>
-                    <button
-                      className="text-link"
-                      onClick={() => {
-                        if (!data.places.length) {
-                          switchSource('discover')
-                          return
-                        }
-                        setQuery('')
-                        setCategory('')
-                        setPlanned('')
-                        setTag('')
-                      }}
-                    >
-                      {data.places.length ? 'Filter zurücksetzen' : 'Orte entdecken'}
-                    </button>
+                    {!data.places.length && <button className="text-link" onClick={() => switchSource('discover')}>
+                      Orte entdecken
+                    </button>}
                   </div>
                 )}
               </div>
