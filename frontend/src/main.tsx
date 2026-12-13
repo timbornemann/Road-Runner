@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowDownToLine,
+  ArrowUpFromLine,
   BookOpen,
   Cable,
   CalendarDays,
@@ -31,6 +31,7 @@ import './notebook-links.css'
 import type { NotebookSource, NotebookTarget } from './NotebookTypes'
 import Overview, { type Page } from './Overview'
 import { BudgetEditor, TripChooser, TripEditor, tripStatus } from './Trips'
+import { TripExport, TripImport, exportNotice } from './TripTransfer'
 import { api, type Stop, type Trip, type TripData } from './shared'
 import { useCompactLayout, useVisualViewport } from './viewport'
 
@@ -84,7 +85,7 @@ function App() {
   const [data, setData] = useState<TripData | null>(null)
   const [ready, setReady] = useState(false)
   const [loadError, setLoadError] = useState('')
-  const [dialog, setDialog] = useState<'select' | 'edit' | 'new' | 'agent' | 'budget' | null>(null)
+  const [dialog, setDialog] = useState<'select' | 'edit' | 'new' | 'import' | 'agent' | 'budget' | null>(null)
   const [editTrip, setEditTrip] = useState<Trip>()
   const [drawer, setDrawer] = useState(false)
   const [toast, setToast] = useState('')
@@ -203,6 +204,10 @@ function App() {
     setDrawer(false)
     setDialog('new')
   }
+  function importTrip() {
+    setDrawer(false)
+    setDialog('import')
+  }
   async function choose(id: number) {
     await load(id)
     setDialog(null)
@@ -267,7 +272,7 @@ function App() {
       </nav>
       <div className="side-footer">
         <button
-          className="side-export agent-link"
+          className="side-export"
           onClick={() => {
             setDrawer(false)
             setDialog('agent')
@@ -277,10 +282,16 @@ function App() {
           KI-Agent verbinden
         </button>
         {data && (
-          <a className="side-export" href={'/api/trips/' + data.trip.id + '/export'} download>
-            <ArrowDownToLine size={17} />
-            Reise exportieren
-          </a>
+          <>
+            <TripExport trip={data.trip} onDownload={() => {
+              setDrawer(false)
+              notify(exportNotice)
+            }} />
+            <button className="side-export" onClick={importTrip}>
+              <ArrowUpFromLine size={17} />
+              Reise importieren
+            </button>
+          </>
         )}
         <div className="server-status">
           <span className={'connection-dot' + (loadError ? ' disconnected' : '')} />
@@ -427,11 +438,17 @@ function App() {
               <div className="panel empty-state">
                 <MapPinned size={36} />
                 <h1>Meine Reisen</h1>
-                <p>Lege deine erste Reise mit Ziel, Zeitraum und Budget an.</p>
-                <button className="btn btn-primary" onClick={newTrip}>
-                  <Plus size={16} />
-                  Neue Reise
-                </button>
+                <p>Plane deine erste Reise oder importiere eine geteilte Reise aus einer JSON-Datei.</p>
+                <div className="trip-start-actions">
+                  <button className="btn btn-primary" onClick={newTrip}>
+                    <Plus size={16} />
+                    Neue Reise
+                  </button>
+                  <button className="btn btn-secondary" onClick={importTrip}>
+                    <ArrowUpFromLine size={16} />
+                    Reise importieren
+                  </button>
+                </div>
               </div>
             )
           )}
@@ -463,8 +480,22 @@ function App() {
           choose={(id) => void choose(id).catch((e) => notify(e.message))}
           close={() => setDialog(null)}
           create={newTrip}
+          importTrip={importTrip}
           edit={edit}
         />
+      )}
+      {dialog === 'import' && (
+        <TripImport trips={trips} close={() => setDialog(null)} imported={async id => {
+          try {
+            await choose(id)
+            notify('Reise als neue Kopie importiert.')
+          } catch {
+            // The import succeeded. Only refresh the trip, never submit the file again.
+            setDialog(null)
+            go('overview')
+            notify('Reise importiert. Bitte lade die Ansicht neu.')
+          }
+        }} />
       )}
       {dialog === 'agent' && <AgentConnection connection={connection} onClose={() => setDialog(null)} />}
       {dialog === 'budget' && data && (

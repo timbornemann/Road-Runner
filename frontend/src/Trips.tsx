@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { ArrowRight, CalendarDays, Check, MapPin, Pencil, Plus, Trash2 } from 'lucide-react'
-import { api, dateLabel, localDate, Modal, money, type Trip, type TripData } from './shared'
+import { ArrowRight, ArrowUpFromLine, CalendarDays, Check, MapPin, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react'
+import { api, localDate, Modal, money, tripDates, type Trip, type TripData } from './shared'
+import { TripExport, exportNotice } from './TripTransfer'
 import { matchesSearch } from './search'
 import './form-fields.css'
 
@@ -11,23 +12,13 @@ export function tripStatus(trip: Trip) {
     return 'Unterwegs'
   return 'In Planung'
 }
-export function tripDates(trip: Trip) {
-  if (trip.start_date && trip.end_date) {
-    const format = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })
-    return format.formatRange(new Date(trip.start_date + 'T12:00:00'), new Date(trip.end_date + 'T12:00:00'))
-  }
-  return trip.start_date
-    ? 'Ab ' + dateLabel(trip.start_date)
-    : trip.end_date
-      ? 'Bis ' + dateLabel(trip.end_date)
-      : 'Zeitraum offen'
-}
 export function TripChooser({
   trips,
   selected,
   choose,
   edit,
   create,
+  importTrip,
   close,
 }: {
   trips: Trip[]
@@ -35,6 +26,7 @@ export function TripChooser({
   choose: (id: number) => void
   edit: (trip: Trip) => void
   create: () => void
+  importTrip: () => void
   close: () => void
 }) {
   const [query, setQuery] = useState('')
@@ -53,6 +45,7 @@ export function TripChooser({
           </span>
           {trip.id === selected ? <Check size={17} /> : <ArrowRight size={17} />}
         </button>
+        <TripExport trip={trip} compact />
         <button className="btn-icon" title="Reise bearbeiten" aria-label={trip.name + ' bearbeiten'} onClick={() => edit(trip)}>
           <Pencil size={16} />
         </button>
@@ -77,7 +70,12 @@ export function TripChooser({
         )}
         {!visible.length && <p role="status">Keine Reise gefunden.</p>}
       </div>
+      {trips.length > 0 && <p className="trip-export-note"><ShieldCheck size={17} />{exportNotice}</p>}
       <div className="actions">
+        <button className="btn btn-secondary" onClick={importTrip}>
+          <ArrowUpFromLine size={16} />
+          Reise importieren
+        </button>
         <button className="btn btn-primary" onClick={create}>
           <Plus size={16} />
           Neue Reise

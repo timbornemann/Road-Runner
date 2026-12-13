@@ -156,7 +156,7 @@ export async function api<T = unknown>(path: string, method = 'GET', body?: unkn
   const response = await fetch(path, {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body instanceof Blob ? body : JSON.stringify(body),
     cache: 'no-store',
   })
   if (!response.ok) {
@@ -189,6 +189,17 @@ export function dateLabel(date: string) {
     month: 'short',
     year: 'numeric',
   })
+}
+export function tripDates(trip: Trip) {
+  if (trip.start_date && trip.end_date) {
+    const format = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })
+    return format.formatRange(new Date(trip.start_date + 'T12:00:00'), new Date(trip.end_date + 'T12:00:00'))
+  }
+  return trip.start_date
+    ? 'Ab ' + dateLabel(trip.start_date)
+    : trip.end_date
+      ? 'Bis ' + dateLabel(trip.end_date)
+      : 'Zeitraum offen'
 }
 export function navUrl(stop: Pick<Stop, 'title' | 'address' | 'lat' | 'lon'>) {
   const target =

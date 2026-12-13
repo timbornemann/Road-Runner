@@ -245,7 +245,7 @@ svg {
   color: #b9cdbd;
   font-size: 12px;
 }
-.agent-link {
+button.side-export {
   width: 100%;
   background: transparent;
   border: none;

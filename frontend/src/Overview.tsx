@@ -24,8 +24,8 @@ import {
 import { TripMap } from './TripMap'
 import './route.css'
 import Markdown from './Markdown'
-import { activeRoute, localDate, money, navUrl, type Stop, type TripData } from './shared'
-import { tripDates, tripStatus } from './Trips'
+import { activeRoute, localDate, money, navUrl, tripDates, type Stop, type TripData } from './shared'
+import { tripStatus } from './Trips'
 
 export type Page = 'overview' | 'notebook' | 'places' | 'route' | 'journal' | 'purchases' | 'pantry' | 'finance' | 'mobility'
 type Actions = {

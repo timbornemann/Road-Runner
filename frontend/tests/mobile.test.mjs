@@ -281,6 +281,85 @@ async function tripPage(t, width = 390) {
   return { page, data }
 }
 
+test('importing from the mobile trip list sends the selected file once, then opens the independent copy', async t => {
+  const { page, data } = await tripPage(t, 320)
+  await page.setViewportSize({ width: 320, height: 568 })
+  const trips = [data.trip]
+  const copy = { ...data.trip, id: 2, name: 'Fähren & Fjorde' }
+  const file = Buffer.from(JSON.stringify({ schema_version: 5, ...data, trip: { ...data.trip, region: 'Küste' },
+    stops: [{ saved: false, variant_id: 1 }, { saved: true }], places: [samplePlace()] }))
+  const uploads = []
+  await page.route('**/api/trips', route => route.fulfill({ json: trips }))
+  await page.route('**/api/trips/2', route => route.fulfill({ json: { ...data, trip: copy } }))
+  await page.route('**/api/trips/import**', async route => {
+    const request = route.request()
+    uploads.push([request.method(), request.headers()['content-type'], new URL(request.url()).searchParams.get('name'),
+      request.postDataBuffer()])
+    trips.push(copy)
+    await route.fulfill({ status: 201, json: copy })
+  })
+  await page.goto(origin + '/#purchases')
+  await page.getByRole('button', { name: 'Reise wechseln: Testreise' }).tap()
+  const list = page.getByRole('dialog', { name: 'Meine Reisen' })
+  const download = list.getByRole('link', { name: 'Testreise exportieren' })
+  assert.equal(await download.getAttribute('href'), '/api/trips/1/export')
+  await list.getByRole('button', { name: 'Reise importieren' }).tap()
+  const dialog = page.getByRole('dialog', { name: 'Reise importieren' })
+  const upload = dialog.getByLabel('JSON-Datei auswählen')
+  const submit = dialog.getByRole('button', { name: 'Als neue Reise importieren' })
+  assert.ok(await submit.isDisabled())
+  await upload.setInputFiles({ name: 'KeineReise.pdf', mimeType: 'application/pdf', buffer: file })
+  await dialog.getByRole('alert').waitFor()
+  assert.ok(await submit.isDisabled())
+  await upload.setInputFiles({ name: 'Nordland'.repeat(12) + '.json', mimeType: 'application/json', buffer: file })
+  await dialog.getByText(/Diesen Namen gibt es schon/).waitFor()
+  await dialog.getByText('1 Ort · 1 Stopp inkl. Varianten · 0 Tagebucheinträge').waitFor()
+  await dialog.getByLabel('Reisename (optional)').fill(copy.name)
+  assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth))
+  await submit.evaluate(button => { button.click(); button.closest('form').requestSubmit() })
+  await page.getByRole('heading', { name: copy.name }).waitFor()
+  assert.deepEqual(uploads, [['POST', 'application/json', copy.name, file]])
+  assert.equal(await page.evaluate(() => localStorage.getItem('rr.trip')), '2')
+  assert.match(page.url(), /#overview$/)
+  await page.getByRole('button', { name: /Reise wechseln/ }).tap()
+  await list.getByRole('link', { name: copy.name + ' exportieren' }).waitFor()
+  await list.getByRole('button', { name: /Testreise .*In Planung/ }).tap()
+  await page.getByRole('heading', { name: data.trip.name }).waitFor()
+})
+
+test('an empty installation can import a dropped file and retry a rejected export without losing the name', async t => {
+  const { page, data } = await tripPage(t, 1360)
+  let attempts = 0
+  await page.route('**/api/trips', route => route.fulfill({ json: attempts === 2 ? [data.trip] : [] }))
+  await page.route('**/api/trips/import**', route => {
+    attempts++
+    return attempts === 1 ? route.fulfill({ status: 422, json: { detail: 'Ein Bild fehlt.' } })
+      : route.fulfill({ status: 201, json: data.trip })
+  })
+  await page.goto(origin + '/#overview')
+  await page.getByRole('main').getByRole('button', { name: 'Reise importieren' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Reise importieren' })
+  const submit = dialog.getByRole('button', { name: 'Als neue Reise importieren' })
+  await dialog.locator('form').evaluate(form => {
+    const files = new DataTransfer()
+    files.items.add(new File(['{}'], 'Reise.json', { type: 'application/json' }))
+    form.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: files }))
+  })
+  const name = dialog.getByLabel('Reisename (optional)')
+  await name.fill(data.trip.name)
+  await submit.click()
+  await dialog.getByText('Ein Bild fehlt.').waitFor()
+  assert.equal(await name.inputValue(), data.trip.name)
+  await dialog.getByLabel('JSON-Datei auswählen').setInputFiles({
+    name: 'Tour.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
+  })
+  await submit.click()
+  await page.getByRole('heading', { name: data.trip.name }).waitFor()
+  await page.getByRole('complementary').getByRole('button', { name: 'Reise importieren' }).click()
+  await dialog.getByRole('button', { name: 'Abbrechen' }).click()
+  assert.equal(attempts, 2)
+})
+
 test('overview opens the shopping list and budget editing keeps the current page', async t => {
   const { page, data } = await tripPage(t, 320)
   data.shopping.push({ id: 8, trip_id: 1, name: 'Hafermilch', tags: [], unit: 'l', quantity: 1, done: false })

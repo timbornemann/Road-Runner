@@ -9,6 +9,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import geo_services, integrations, journal, journal_media, models, notebook, place_images, places, stages, store
+from . import trip_import
+from .import_schema import EXPORT_SCHEMA_VERSION
 from .mcp_server import MCPRoute, mcp_lifespan
 
 
@@ -20,7 +22,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Road Runner", version="1.5.0", lifespan=lifespan)
-EXPORT_SCHEMA_VERSION = 5
+app.include_router(trip_import.router)
 
 for mcp_path in ("/mcp", "/mcp/"):
     app.add_route(mcp_path, MCPRoute(), include_in_schema=False)

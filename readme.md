@@ -40,6 +40,23 @@ Auf dem Handy führen **Übersicht**, **Route**, **Orte** und **Heft** am untere
 - **Tags** lassen sich in den Eingabeformularen mit Komma trennen oder aus Vorschlägen wählen. In Anschaffungen, Vorräten, Einkaufsliste, Belegen, Fahrtenbuch und Finanzen kannst du die Taggruppen einzeln oder alle zusammen ein- und ausklappen. Treffer in geschlossenen Gruppen werden beim Suchen sichtbar. Anschaffungen und Fahrten teilen ihre Tags mit der Finanzbuchung. Beim Einkauf übernimmt der Vorrat die Artikel-Tags und der Bon erhält die Tags der gekauften Artikel.
 - **Reise exportieren** lädt die Reise im JSON-Format 5 herunter. `places` enthält die Orte der Reise, `visits` referenziert sie über `place_id`. Titelbilder stehen unter `place_image_content`, jeweils einmal pro Ort. Der Export umfasst auch Etappen und Varianten, das Planungsheft, Tagebuchmedien, Favoriten und Finanzen. Beim Update von Schema 4 wird jeder frühere Stopp zu einem Ort mit seiner bisherigen ID. Für eingeplante Stopps entsteht zusätzlich ein Besuch. Bestehende Verweise und Daten im Volume werden übernommen.
 
+### Reisen per Datei teilen und importieren
+
+1. Öffne **Meine Reisen** und klicke beim gewünschten Eintrag auf das Download-Symbol. Die gerade geöffnete Reise kannst du auch über **Reise exportieren** im Menü herunterladen.
+2. Gib die heruntergeladene `.json`-Datei an die andere Person weiter. **Die Datei ist unverschlüsselt und enthält auch private Ortsdaten, Notizen, Fotos, Videos und Finanzdaten.** Teile sie nur mit Personen, denen du diese Informationen anvertrauen möchtest.
+3. Öffne auf dem Zielgerät **Meine Reisen → Reise importieren**. Wähle die Datei aus oder ziehe sie in das Formular. Auf Wunsch kannst du der Kopie einen neuen Namen geben.
+4. Wähle **Als neue Reise importieren**. Nach dem Import öffnet sich die Übersicht der neuen Reise. Bereits vorhandene Reisen bleiben unverändert, auch bei gleichem Namen. Jeder weitere Import legt eine weitere Kopie an. Spätere Änderungen werden nicht zwischen den Kopien synchronisiert.
+
+Der Import unterstützt die veröffentlichten Road-Runner-Exporte seit v1.0.0 (JSON-Formate 2 bis 5). Die Kopie erhält eigene IDs. Orte, Besuche, Etappen, Varianten, Tagebucheinträge, das Planungsheft und die Finanzbuchungen bleiben untereinander verknüpft. Vorräte und Kassenbons werden übernommen, ohne Einkäufe erneut zu buchen. Kopierte Lieblingsplätze bleiben als Orte erhalten. Verweise auf die Herkunft in anderen Reisen werden gelöst. Gespeicherte Straßenberechnungen gehören zum lokalen Cache und lassen sich bei Bedarf neu berechnen.
+
+Die Datei darf bis zu 2 GiB groß sein, davon höchstens 32 MiB für die Reisedaten ohne eingebettete Medien. Pro Ortsbild gelten 12 MiB, pro Tagebuchdatei 100 MiB. Der Server benötigt vorübergehend Platz für die hochgeladene Datei und die Datenbankkopie. Beschädigte Dateien und unbekannte Formate führen zu keiner teilweise angelegten Reise. Für eine Sicherung aller Reisen auf einmal gibt es weiterhin das vollständige Datenbank-Backup.
+
+Die API akzeptiert die unveränderte Exportdatei als JSON-Request-Body. Der optionale Parameter `name` legt den Namen der Kopie fest. Bei Erfolg liefert der Server HTTP 201 mit der neu angelegten Reise.
+
+```sh
+curl -f -H "Content-Type: application/json" --data-binary "@reise.json" "http://localhost:8080/api/trips/import?name=Nordkap"
+```
+
 ### Markdown in Reisenotizen
 
 Im **Planungsheft** kannst du mit **Tabelle einfügen** eine Vorlage einsetzen und unter **Vorschau** direkt prüfen, wie deine Notiz aussieht. Diesen Fahrplan kannst du als Beispiel in eine Notiz kopieren.
