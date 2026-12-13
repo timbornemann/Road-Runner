@@ -21,7 +21,7 @@ async def lifespan(app):
         yield
 
 
-app = FastAPI(title="Road Runner", version="1.5.0", lifespan=lifespan)
+app = FastAPI(title="Road Runner", version="1.5.1", lifespan=lifespan)
 app.include_router(trip_import.router)
 
 for mcp_path in ("/mcp", "/mcp/"):
