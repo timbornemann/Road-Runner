@@ -38,6 +38,9 @@ import StageManager, { type StageTarget } from './StageManager'
 import { useQuickActions, type QuickAction } from './QuickActions'
 import { EditorPanel, MapEditorContext, useMapEditor } from './MapEditor'
 import PlaceEditor from './PlaceEditor'
+import PlaceInsights from './PlaceInsights'
+import type { GeoResult } from './geoSearch'
+import type { MapHit } from './MapSearch'
 import Markdown from './Markdown'
 import RouteStageCard from './RouteStageCard'
 import { NotebookBacklinks, useNotebookNavigation } from './NotebookNavigation'
@@ -58,6 +61,7 @@ const kinds = {
 type StopKind = keyof typeof kinds
 interface EditorState {
   place?: Place
+  initialResult?: GeoResult
   returnToMap?: boolean
   placeId?: number
   visit?: Stop
@@ -100,6 +104,7 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
   const [editor, setEditor] = useState<EditorState | null>(null)
   const [remove, setRemove] = useState<Stop | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(target?.kind === 'visit' ? target.id : null)
+  const [preview, setPreview] = useState<MapHit | null>(null)
   const selected = data.stops.find((stop) => !stop.saved && stop.id === selectedId)
   const selectedPlace = selected && data.places.find((place) => place.id === selected.place_id)
   const selectedStage = selected && data.stages.find((stage) => stage.id === selected.stage_id)
@@ -149,10 +154,11 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
   const editingMap = useMapEditor(!!editor, () => setMobilePane('map'), showForm)
   function openEditor(next: EditorState) {
     showForm()
-    setSelectedId(null)
+    dismiss()
     setEditor(next)
   }
   function selectVisit(stop: Stop) {
+    setPreview(null)
     setSelectedId(stop.id)
     if (numbers.has(stop.id) && getCoordinates(stop)) setMobilePane('map')
     else showForm()
@@ -174,7 +180,10 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
     selectVisit(stop)
     setFocusRequest((n) => n + 1)
   }
-  const dismiss = () => setSelectedId(null)
+  function dismiss() {
+    setSelectedId(null)
+    setPreview(null)
+  }
   const statusItems = route.filter((stop) => {
     if (status === 'sleep') return stop.kind === 'sleep'
     if (status === 'open') return !stop.done
@@ -552,6 +561,9 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
           <span>{selected.address || getCoordinates(selected)?.join(', ')}</span>
         </p>
       )}
+      {selected.lat != null && selected.lon != null && (
+        <PlaceInsights title={selected.title} lat={selected.lat} lon={selected.lon} />
+      )}
       {selected.notes && <Markdown text={selected.notes} className="rr-detail-notes" />}
       {selectedPlace?.links.map((link, index) => (
         <a key={index} href={link.url} className="rr-text-action" target="_blank" rel="noreferrer">
@@ -901,6 +913,12 @@ export default function Route({ data, reload, notify, onJournal, initialMap = fa
           </aside>
           <RoadRouteMap
             tripId={data.trip.id}
+            places={data.places}
+            preview={preview}
+            onPreview={setPreview}
+            onPlanResult={(initialResult, stage) =>
+              openEditor({ initialResult, stageId: stage?.id, variantId: stage?.active_variant_id, returnToMap: true })
+            }
             stages={data.stages}
             route={route}
             visibleIds={visibleIds}

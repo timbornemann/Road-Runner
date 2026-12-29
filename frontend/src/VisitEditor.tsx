@@ -4,7 +4,7 @@ import { Bookmark, Map as MapIcon, MapPin } from 'lucide-react'
 import { api, type Place, type Stop, type TripData } from './shared'
 import { EditorPanel } from './MapEditor'
 import LocationPicker, { readCoordinates } from './LocationPicker'
-import type { GeoResult } from './PlacesMap'
+import type { GeoResult } from './geoSearch'
 import VisitPlaceSearch from './VisitPlaceSearch'
 import { categoryIcon, placeCategories } from './PlaceSymbols'
 
@@ -17,6 +17,7 @@ interface Props {
   stageId?: number | null
   variantId?: number | null
   coordinates?: Coordinates
+  initialResult?: GeoResult
   reload: () => Promise<void>
   notify: (message: string) => void
   onClose: () => void
@@ -33,6 +34,7 @@ export default function VisitEditor({
   placeId,
   visit,
   coordinates,
+  initialResult,
   stageId = null,
   variantId = null,
   reload,
@@ -41,18 +43,18 @@ export default function VisitEditor({
 }: Props) {
   const form = useRef<HTMLFormElement>(null)
   const [mode, setMode] = useState<'existing' | 'new'>(
-    coordinates || (!placeId && !visit && data.places.length === 0) ? 'new' : 'existing',
+    coordinates || initialResult || (!placeId && !visit && data.places.length === 0) ? 'new' : 'existing',
   )
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<number | null>(visit?.place_id ?? placeId ?? null)
   const selected = data.places.find((p) => p.id === selectedId)
-  const [kind, setKind] = useState<VisitKind>(visit?.kind ?? defaultKind(selected?.category))
-  const [name, setName] = useState('')
-  const [category, setCategory] = useState('Ort')
-  const [address, setAddress] = useState('')
-  const [lat, setLat] = useState(String(coordinates?.[0] ?? ''))
-  const [lon, setLon] = useState(String(coordinates?.[1] ?? ''))
-  const [result, setResult] = useState<GeoResult>()
+  const [kind, setKind] = useState<VisitKind>(visit?.kind ?? defaultKind(selected?.category ?? initialResult?.category))
+  const [name, setName] = useState(initialResult?.title ?? '')
+  const [category, setCategory] = useState(initialResult?.category ?? 'Ort')
+  const [address, setAddress] = useState(initialResult?.address ?? '')
+  const [lat, setLat] = useState(String(initialResult?.lat ?? coordinates?.[0] ?? ''))
+  const [lon, setLon] = useState(String(initialResult?.lon ?? coordinates?.[1] ?? ''))
+  const [result, setResult] = useState<GeoResult | undefined>(initialResult)
   const [stage, setStage] = useState(visit?.stage_id ?? stageId)
   const [variant, setVariant] = useState(visit?.variant_id ?? variantId)
   const [position, setPosition] = useState(visit ? 'keep' : 'last')

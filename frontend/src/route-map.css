@@ -154,13 +154,21 @@
   .rr-route-scope select { opacity: 0; }
   .rr-route-scope:focus-within { outline: 2px solid var(--green); }
 }
+@media (min-width: 761px) and (pointer: fine) {
+  @container (max-width: 375px) {
+    .rr-road-map-tools { flex-wrap: wrap; }
+    .rr-road-options { display: flex; width: 100%; gap: 5px; }
+    .rr-road-options .rr-route-scope { flex: 1; }
+    .rr-road-options .rr-route-scope select { opacity: 1; }
+  }
+}
 @media (max-width: 760px), (pointer: coarse) and (max-width: 1000px) {
   .rr-road-options:not([hidden]) {
     position: absolute;
     top: calc(100% + 6px);
     left: 0;
     width: min(280px, 100%);
-    max-height: calc(100dvh - 255px);
+    max-height: max(110px, 100dvh - 255px);
     overflow: auto;
     display: grid;
     gap: 6px;

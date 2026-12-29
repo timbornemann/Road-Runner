@@ -4,9 +4,10 @@ import {
 } from 'lucide-react'
 import { NotebookBacklinks, useNotebookNavigation } from './NotebookNavigation'
 import { categoryIcon, PlaceGlyph, type PlaceIcons } from './PlaceSymbols'
-import type { GeoResult } from './PlacesMap'
+import type { GeoResult } from './geoSearch'
 import { TagChips } from './Tags'
 import Markdown from './Markdown'
+import PlaceInsights from './PlaceInsights'
 import { dateLabel, navUrl, type Place, type TripData } from './shared'
 import './place-map-details.css'
 
@@ -83,6 +84,7 @@ export default function PlaceMapDetails({
           </button>
         )}
       </div>
+      {point.lat != null && point.lon != null && <PlaceInsights title={point.title} lat={point.lat} lon={point.lon} />}
       {place?.description && <Markdown text={place.description} className="pl-description" />}
       {!!place?.links.length && (
         <ul className="pl-links">

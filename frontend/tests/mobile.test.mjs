@@ -151,6 +151,177 @@ function stagedRoute(data) {
   data.visits = data.stops
 }
 
+const mockImage = route => route.fulfill({
+  contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>',
+})
+
+test('mobile map styles persist between places and route and keep markers and attribution', async t => {
+  const { page, data } = await tripPage(t, 320)
+  await page.setViewportSize({ width: 320, height: 568 })
+  stagedRoute(data)
+  await page.route('https://tiles.maps.eox.at/**', mockImage)
+  await page.route('https://tile.openstreetmap.org/**', mockImage)
+  await page.goto(origin + '/#places')
+  const places = page.locator('#places-map')
+  const route = page.locator('#route-map')
+  const satellite = '.leaflet-tile-loaded[src*="s2cloudless-2025_3857"]'
+  const labels = '.leaflet-tile-loaded[src*="overlay_bright_3857"]'
+  const street = '.leaflet-tile-loaded[src*="tile.openstreetmap.org"]'
+  const style = (map, name) => map.getByRole('button', { name, exact: true })
+  await places.locator(street).first().waitFor()
+  await style(places, 'Kartenstil').tap()
+  await style(places, 'Satellit').tap()
+  await places.locator(satellite).first().waitFor()
+  assert.equal(await places.locator(labels + ',' + street).count(), 0)
+  await places.getByRole('link', { name: 'EOxCloudless' }).waitFor()
+  await style(places, 'Kartenstil').tap()
+  await style(places, 'Kombi').tap()
+  await places.locator(labels).first().waitFor()
+  await places.locator(satellite).first().waitFor()
+  await places.locator('.pl-marker[title="Hamburg"]').waitFor()
+
+  await page.goto(origin + '/#route')
+  await page.reload()
+  await page.getByRole('group', { name: 'Ansicht wechseln' }).getByRole('button', { name: 'Karte' }).tap()
+  await route.locator(satellite).first().waitFor()
+  await route.locator(labels).first().waitFor()
+  await route.getByRole('link', { name: 'OpenStreetMap-Mitwirkende' }).waitFor()
+  await style(route, 'Kartenstil').tap()
+  assert.equal(await style(route, 'Kombi').getAttribute('aria-pressed'), 'true')
+  await style(route, 'Karte').tap()
+  await route.locator(street).first().waitFor()
+  assert.equal(await route.locator(satellite + ',' + labels).count(), 0)
+  await route.locator('.rr-map-marker[title="Hamburg"]').waitFor()
+})
+
+for (const [section, width] of [['places', 1360], ['route', 320]]) {
+  test(section + ' map previews a search result and loads Wikipedia only on request without saving', async t => {
+    const { page, data } = await tripPage(t, width)
+    stagedRoute(data)
+    const point = { title: 'Kölner Dom', address: 'Domkloster 4', lat: 50.9413, lon: 6.9583,
+      category: 'Sehenswürdigkeit', osm_type: 'way', osm_id: 910 }
+    const image = { url: 'https://upload.wikimedia.org/wikipedia/commons/test.jpg',
+      source: 'https://commons.wikimedia.org/wiki/File:Test.jpg', author: 'Testfotograf',
+      license: 'CC BY 4.0', license_url: 'https://creativecommons.org/licenses/by/4.0/' }
+    const article = { title: point.title, url: 'https://de.wikipedia.org/wiki/Kölner_Dom',
+      distance_m: 12, image, extract: 'Eine gotische Kathedrale am Rhein.' }
+    const writes = [], searches = [], infos = []
+    page.on('request', request => {
+      if (request.url().startsWith(origin + '/api/') && request.method() !== 'GET') writes.push(request.url())
+    })
+    await page.route(image.url, mockImage)
+    await page.route('**/api/geo/search**', route => {
+      searches.push(new URL(route.request().url()).searchParams.get('q'))
+      return route.fulfill({ json: { items: [point] } })
+    })
+    await page.route('**/api/geo/info**', route => {
+      infos.push(Object.fromEntries(new URL(route.request().url()).searchParams))
+      if (infos.length === 1) return route.fulfill({ status: 503 })
+      return route.fulfill({ json: { items: [article, { title: 'Domplatte', distance_m: 58,
+        url: 'https://de.wikipedia.org/wiki/Domplatte', extract: 'Der Platz um den Dom.', image: null }] } })
+    })
+    await page.goto(origin + '/#' + section)
+    const mobile = width === 320
+    const press = button => mobile ? button.tap() : button.click()
+    if (mobile) {
+      await page.getByRole('group', { name: 'Ansicht wechseln' }).getByRole('button', { name: 'Karte' }).tap()
+    }
+    const map = page.locator('#' + section + '-map')
+    const surface = await map.locator('.leaflet-container').elementHandle()
+    await press(map.getByRole('button', { name: 'Ort suchen', exact: true }))
+    const input = map.getByRole('searchbox', { name: 'Ort oder Adresse suchen' })
+    await input.fill(point.title)
+    assert.deepEqual(searches, [])
+    await input.press('Enter')
+    await press(map.getByRole('button', { name: /Kölner Dom/ }))
+    const popup = map.locator('.pl-popup-body')
+    await popup.getByText(point.title, { exact: true }).waitFor()
+    assert.deepEqual(searches, [point.title])
+    assert.deepEqual(infos, [])
+    assert.equal(await page.locator('.map-editor').count(), 0)
+    assert.equal(await page.locator('.leaflet-container').count(), 1)
+    assert.ok(await surface.evaluate(element => element.isConnected))
+
+    await press(popup.getByRole('button', { name: 'Infos & Bilder' }))
+    await press(popup.getByRole('button', { name: 'Erneut versuchen' }))
+    await popup.getByText(article.extract).waitFor()
+    const params = { title: point.title, lat: String(point.lat), lon: String(point.lon) }
+    assert.deepEqual(infos, [params, params])
+    const preview = popup.locator('figure img')
+    assert.equal(await preview.getAttribute('src'), image.url)
+    assert.equal(await popup.getByRole('link', { name: /Testfotograf/ }).getAttribute('href'), image.source)
+    assert.equal(await popup.getByRole('link', { name: image.license }).getAttribute('href'), image.license_url)
+    assert.equal(await popup.getByRole('link', { name: 'Wikipedia' }).getAttribute('href'), article.url)
+    assert.ok(await popup.locator('.pl-popup-scroll').evaluate(el => el.scrollWidth <= el.clientWidth))
+    await press(popup.getByRole('button', { name: 'Nächster Artikel' }))
+    await popup.getByText('Der Platz um den Dom.').waitFor()
+    assert.equal(await preview.count(), 0)
+    await press(popup.getByRole('button', { name: 'Karten-Popup schließen' }))
+    await popup.waitFor({ state: 'hidden' })
+    assert.deepEqual(writes, [])
+  })
+}
+
+test('narrow desktop keeps zoom accessible and a failed satellite service leaves the map usable', async t => {
+  const { page, data } = await tripPage(t, 768)
+  stagedRoute(data)
+  data.stops.push({ ...samplePlace({ id: 33 }), place_id: 33, saved: true })
+  await page.route('https://tile.openstreetmap.org/**', mockImage)
+  await page.goto(origin + '/#route')
+  const map = page.locator('#route-map')
+  await map.getByRole('button', { name: 'Straßenverlauf' }).click({ trial: true })
+  await map.locator('.leaflet-control-zoom-in').click({ trial: true })
+  await map.getByRole('button', { name: 'Kartenstil' }).click()
+  await map.getByRole('button', { name: 'Satellit', exact: true }).click()
+  await map.getByText('Satellitenbild nicht erreichbar').waitFor()
+  await map.getByRole('button', { name: 'Zur Karte', exact: true }).click()
+  await map.locator('.leaflet-tile-loaded[src*="tile.openstreetmap.org"]').first().waitFor()
+  await map.locator('.rr-map-marker[title="Hamburg"]').click()
+  await map.getByRole('button', { name: 'Infos & Bilder' }).waitFor()
+})
+
+test('route preview reuses saved places and plans new matches only on confirmation in the selected stage', async t => {
+  const { page, data } = await tripPage(t, 1360)
+  stagedRoute(data)
+  const point = { title: 'Hafen', category: 'Ort', address: 'Am Kai', lat: 69.5, lon: 19, osm_type: 'node', osm_id: 75 }
+  const writes = []
+  await page.route('**/api/geo/search**', route => route.fulfill({ json: { items: [point] } }))
+  await page.route('**/api/trips/1/visits', route => {
+    writes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 201, json: {} })
+  })
+  await page.goto(origin + '/#route')
+  const map = page.locator('#route-map')
+  const search = map.getByRole('button', { name: 'Ort suchen' })
+  const query = map.getByRole('searchbox')
+  const plan = map.getByRole('button', { name: 'Zur Route hinzufügen' })
+  const editor = page.getByRole('region', { name: 'Zur Route hinzufügen' })
+  await page.getByLabel('Kartenausschnitt nach Etappe').selectOption('2')
+  await search.click()
+  await query.fill('Nordkap')
+  await query.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await plan.click()
+  await editor.getByText('Nordkap', { exact: true }).waitFor()
+  await editor.getByRole('button', { name: 'Besuch hinzufügen' }).click()
+  await editor.waitFor({ state: 'hidden' })
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].place_id, 22)
+  assert.equal(writes[0].place, undefined)
+  await search.click()
+  await query.fill('Hafen')
+  await query.press('Enter')
+  await map.getByRole('button', { name: /Hafen/ }).click()
+  await plan.click()
+  assert.equal(await editor.getByLabel('Etappe', { exact: true }).inputValue(), '2')
+  assert.equal(writes.length, 1)
+  await editor.getByRole('button', { name: 'Besuch hinzufügen' }).click()
+  await editor.waitFor({ state: 'hidden' })
+  assert.equal(writes.length, 2)
+  assert.equal(writes[1].stage_id, 2)
+  for (const [field, value] of Object.entries(point)) assert.equal(writes[1].place[field], value)
+})
+
 test('driving connects stages with one stop each and uses identical points in the full route', async t => {
   const { page, data } = await tripPage(t, 1360)
   stagedRoute(data)

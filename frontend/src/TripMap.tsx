@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { Map as MapIcon } from 'lucide-react'
+import MapBackground from './MapBackground'
 import type { Stop } from './shared'
 import type { RoadLeg } from './RoadRouteMap'
 import MapPointPopup from './MapPointPopup'
@@ -9,7 +9,7 @@ import { useEditorMap } from './MapEditor'
 
 export type Coordinates = [number, number]
 
-export function getCoordinates(stop: Stop): Coordinates | null {
+export function getCoordinates(stop: Pick<Stop, 'lat' | 'lon'>): Coordinates | null {
   return typeof stop.lat === 'number' && typeof stop.lon === 'number' ? [stop.lat, stop.lon] : null
 }
 
@@ -24,7 +24,7 @@ interface MapProps {
   onMapContext?: (event: MouseEvent, coords: Coordinates) => void
   onPick?: (coords: Coordinates) => void
   picked?: Coordinates | null
-  popup?: { stop: Stop; content: ReactNode } | null
+  popup?: { point: Pick<Stop, 'lat' | 'lon'>; visitId?: number; content: ReactNode } | null
   onDismiss?: () => void
   fitRequest?: number
   focusRequest?: number
@@ -64,7 +64,6 @@ export function TripMap({
   const action = useRef({ onPick, onSelect, popup, onDismiss, stack, onStopContext, onMapContext, editing })
   action.current = { onPick, onSelect, popup, onDismiss, stack, onStopContext, onMapContext, editing }
   const lastFit = useRef('')
-  const [tileError, setTileError] = useState(false)
   const immersive = fitRequest !== undefined
 
   useEffect(() => {
@@ -74,26 +73,6 @@ export function TripMap({
       6,
     )
     setMap(map)
-    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution:
-        '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
-    })
-    let sawTile = false
-    tiles.on('loading', () => {
-      sawTile = false
-    })
-    tiles.on('tileload', () => {
-      sawTile = true
-      setTileError(false)
-    })
-    tiles.on('load', () => {
-      setTileError(!sawTile && !host.current?.querySelector('.leaflet-tile-loaded'))
-    })
-    tiles.on('tileerror', () => {
-      if (!sawTile) setTileError(true)
-    })
-    tiles.addTo(map)
     L.control
       .zoom({ position: immersive ? 'topright' : 'bottomright', zoomInTitle: 'Vergrößern', zoomOutTitle: 'Verkleinern' })
       .addTo(map)
@@ -180,7 +159,7 @@ export function TripMap({
       allCoords.push([bounds.getSouth(), bounds.getWest()], [bounds.getNorth(), bounds.getEast()])
     }
     groups.forEach((group, key) => {
-      const active = group.find((pin) => pin.stop.id === popup?.stop.id)
+      const active = group.find((pin) => pin.stop.id === popup?.visitId)
       const { stop, label: number } = active ?? group[0]
       const coords = getCoordinates(stop)!
       allCoords.push(coords)
@@ -245,32 +224,42 @@ export function TripMap({
       lastFit.current = signature
       if (!action.current.popup && host.current?.clientWidth && host.current.clientHeight) fitPlaces(map, allCoords)
     }
-  }, [map, stops, groups, visibleIds, picked, connectStops, roadLegs, popup?.stop.id, editing])
+  }, [map, stops, groups, visibleIds, picked, connectStops, roadLegs, popup?.visitId, editing])
 
   useEffect(() => {
     setStack(null)
     if (map && fitRequest) fitPlaces(map, visiblePoints.current)
   }, [map, fitRequest])
 
-  const latitude = popup?.stop.lat
-  const longitude = popup?.stop.lon
+  const latitude = popup?.point.lat
+  const longitude = popup?.point.lon
+  const preview = popup && popup.visitId == null
+  useEffect(() => {
+    if (!map || !preview || latitude == null || longitude == null) return
+    // Keep search highlights separate from itinerary bounds, numbering and road calculations.
+    const marker = L.marker([latitude, longitude], {
+      icon: L.divIcon({ className: 'map-search-pin', iconSize: [24, 24] }),
+      interactive: false, keyboard: false, zIndexOffset: 2000,
+    }).addTo(map)
+    return () => { marker.remove() }
+  }, [map, preview, latitude, longitude])
   useEffect(() => {
     if (!map || latitude == null || longitude == null) return
     setStack(null)
-    if (lastPin.current !== action.current.popup?.stop.id) {
+    if (lastPin.current !== action.current.popup?.visitId) {
       const coords: Coordinates = [latitude, longitude]
-      map.setView(coords, Math.max(map.getZoom(), 12), { animate: false })
+      map.setView(coords, Math.max(map.getZoom(), preview ? 13 : 12), { animate: false })
       map.eachLayer((layer) => { if (layer instanceof L.Popup) layer.setLatLng(coords) })
     }
     lastPin.current = null
-  }, [map, popup?.stop.id, latitude, longitude, focusRequest])
+  }, [map, popup?.visitId, preview, latitude, longitude, focusRequest])
 
   const choices = stack ? groups.get(stack) : undefined
   const choiceCount = choices?.length ?? 0
   useEffect(() => {
     if (stack && choiceCount < 2) setStack(null)
   }, [stack, choiceCount])
-  const coords = popup ? getCoordinates(popup.stop) : choices && choiceCount > 1 ? getCoordinates(choices[0].stop) : null
+  const coords = popup ? getCoordinates(popup.point) : choices && choiceCount > 1 ? getCoordinates(choices[0].stop) : null
   const close = () => {
     setStack(null)
     onDismiss?.()
@@ -284,9 +273,10 @@ export function TripMap({
   return (
     <div className={'rr-map' + (onPick ? ' can-pick' : '')}>
       <div ref={host} className="rr-map-surface" aria-label="Reisekarte" />
+      {map && <MapBackground map={map} selectable={immersive} />}
       {map && !editing && coords && (popup || choices) && (
-        <MapPointPopup key={popup ? popup.stop.id : stack} map={map} coords={coords} onClose={close}
-          label={popup ? 'Besuchsdetails' : 'Besuch auswählen'}>
+        <MapPointPopup key={popup ? popup.visitId ?? 'preview' : stack} map={map} coords={coords} onClose={close}
+          label={preview ? 'Suchtreffer' : popup ? 'Besuchsdetails' : 'Besuch auswählen'}>
           {popup ? popup.content : (
             <div className="pl-popup-choices">
               <h2>Besuche an diesem Ort</h2>
@@ -302,12 +292,6 @@ export function TripMap({
             </div>
           )}
         </MapPointPopup>
-      )}
-      {tileError && (
-        <div className="rr-map-warning" role="status">
-          <MapIcon size={14} />
-          Kartenhintergrund nicht erreichbar
-        </div>
       )}
     </div>
   )

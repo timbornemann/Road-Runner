@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react'
-import { CarFront, Crosshair, Expand, Layers3, MapPinPlus, Minimize, Route as RouteIcon, SlidersHorizontal, Star, X } from 'lucide-react'
-import { api, type RouteStage, type Stop } from './shared'
+import { CarFront, Crosshair, Expand, Layers3, MapPin, MapPinPlus, Minimize, Navigation, Route as RouteIcon, SlidersHorizontal, Star, X } from 'lucide-react'
+import { api, navUrl, type Place, type RouteStage, type Stop } from './shared'
 import { TripMap, type Coordinates } from './TripMap'
+import MapSearch, { type MapHit } from './MapSearch'
+import PlaceInsights from './PlaceInsights'
+import './place-map-details.css'
 import './route-map.css'
 
 export interface RoadLeg {
@@ -28,6 +31,10 @@ interface RoadState {
 }
 interface Props {
   tripId: number
+  places: Place[]
+  preview: MapHit | null
+  onPreview: (hit: MapHit) => void
+  onPlanResult: (hit: MapHit, stage?: RouteStage) => void
   stages: RouteStage[]
   route: Stop[]
   unplanned: Stop[]
@@ -63,6 +70,7 @@ const gapLabels = {
 
 export default function RoadRouteMap({
   tripId, stages, route, unplanned, onPlan, onCorrect, visibleIds, onPick, onSelect, selected, detail, onDismiss,
+  places, preview, onPreview, onPlanResult,
   fullscreen, onToggleFullscreen, fullscreenButtonRef, focusRequest, mobileMap, onStopContext, onMapContext,
 }: Props) {
   const [showPlaces, setShowPlaces] = useState(false)
@@ -168,6 +176,11 @@ export default function RoadRouteMap({
   return (
     <section id="route-map" className="rr-map-card rr-road-map-workspace" aria-label="Routenkarte">
       <div className="rr-road-map-tools">
+        <MapSearch places={places} onShow={onPreview} onOpen={() => {
+          onDismiss()
+          setOptions(false)
+          setPlacing(false)
+        }} />
         <div className="rr-road-map-buttons">
           <button type="button" className="rr-map-command" onClick={fit}
             title="Routenausschnitt einpassen" aria-label="Routenausschnitt einpassen">
@@ -256,7 +269,39 @@ export default function RoadRouteMap({
             setPlacing(false)
             onPick(coords, stage)
           } : undefined}
-          popup={selected ? { stop: selected, content: detail } : null}
+          popup={selected ? { point: selected, visitId: selected.id, content: detail } : preview ? {
+            point: preview,
+            content: (
+              <article className="pl-place-card" aria-label={preview.title}>
+                <header className="pl-place-title">
+                  <MapPin size={22} />
+                  <div>
+                    <small>{preview.placeId ? 'Gespeichert' : 'Suchtreffer'} · {preview.category}</small>
+                    <h2>{preview.title}</h2>
+                  </div>
+                </header>
+                <div className="pl-card-location">
+                  {preview.address && <p className="pl-address">{preview.address}</p>}
+                  <span className="pl-coords">{preview.lat.toFixed(5)}, {preview.lon.toFixed(5)}</span>
+                </div>
+                <div className="pl-card-actions">
+                  <button type="button" className="btn btn-primary" onClick={() => {
+                    if (preview.placeId) onPlan(preview.placeId, stage)
+                    else onPlanResult(preview, stage)
+                  }}>
+                    <RouteIcon size={16} /> Zur Route hinzufügen
+                  </button>
+                  <a className="btn btn-secondary pl-card-tool" href={navUrl(preview)} target="_blank" rel="noreferrer"
+                    title="Navigation öffnen" aria-label="Navigation öffnen"><Navigation size={17} /></a>
+                </div>
+                <PlaceInsights title={preview.title} lat={preview.lat} lon={preview.lon} />
+                {preview.osm_id && preview.osm_type && (
+                  <a className="pl-coords" href={'https://www.openstreetmap.org/' + preview.osm_type + '/' + preview.osm_id}
+                    target="_blank" rel="noreferrer">© OpenStreetMap-Mitwirkende</a>
+                )}
+              </article>
+            ),
+          } : null}
           onDismiss={onDismiss}
           fitRequest={fitRequest}
           focusRequest={focusRequest}

@@ -554,9 +554,6 @@
 .rr-map .leaflet-control-zoom a {
   color: #304738;
 }
-.rr-map .leaflet-control-attribution {
-  font-size: 9px;
-}
 .rr-map-marker {
   background: transparent;
   border: 0;
@@ -582,23 +579,6 @@
 }
 .rr-pin-saved {
   background: #b36c35;
-}
-.rr-map-warning {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  position: absolute;
-  z-index: 1;
-  bottom: 18px;
-  left: 8px;
-  max-width: calc(100% - 66px);
-  background: #fffffff0;
-  color: #425747;
-  padding: 6px 9px;
-  border-radius: 7px;
-  font-size: 0.7rem;
-  box-shadow: 0 2px 5px #182b1e19;
-  pointer-events: none;
 }
 .rr-stop-form {
   display: grid;

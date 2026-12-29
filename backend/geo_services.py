@@ -22,6 +22,8 @@ SERVICES = {
     "PHOTON": "https://photon.komoot.io",
     "OVERPASS": "https://overpass.private.coffee/api/interpreter",
     "OSRM": "https://routing.openstreetmap.de/routed-car",
+    "WIKIPEDIA": "https://de.wikipedia.org/w/api.php",
+    "COMMONS": "https://commons.wikimedia.org/w/api.php",
 }
 CATEGORIES = {
     "Berg": ("natural", "peak"),
@@ -37,6 +39,7 @@ _locks = {key: threading.Lock() for key in SERVICES}
 _last_request = {}
 _cache = {key: OrderedDict() for key in SERVICES}
 _overpass_retry_after = {}
+_wiki_retry_after = {}
 
 
 def endpoint(service):
@@ -56,6 +59,9 @@ def request_json(service, url, form=None, *, cache=False):
                 return value
         if service == "OVERPASS" and time.monotonic() < _overpass_retry_after.get(url, 0):
             raise HTTPException(503, "Die Umgebungssuche ist vorübergehend ausgelastet.")
+        wiki = service in ("WIKIPEDIA", "COMMONS")
+        if wiki and time.monotonic() < _wiki_retry_after.get(service, 0):
+            raise HTTPException(503, "Wikimedia ist vorübergehend ausgelastet.")
         delay = _last_request.get(service, 0) + 1.05 - time.monotonic()
         if delay > 0:
             time.sleep(delay)
@@ -63,9 +69,10 @@ def request_json(service, url, form=None, *, cache=False):
         headers = {"User-Agent": "Road-Runner (+https://github.com/TimBornemann/Road-Runner)", "Accept": "application/json"}
         try:
             req = Request(url, data=form, headers=headers)
-            with urlopen(req, timeout=6 if service == "OVERPASS" else 12) as response:
-                raw = response.read(8_000_001)
-            if len(raw) > 8_000_000:
+            limit = 512_000 if wiki else 8_000_000
+            with urlopen(req, timeout=6 if wiki or service == "OVERPASS" else 12) as response:
+                raw = response.read(limit + 1)
+            if len(raw) > limit:
                 # Retry long road trips in smaller batches without raising the response limit.
                 if service == "OSRM":
                     return {"code": "TooBig"}
@@ -73,6 +80,11 @@ def request_json(service, url, form=None, *, cache=False):
             value = json.loads(raw)
             if not isinstance(value, dict):
                 raise ValueError("expected JSON object")
+            # MediaWiki also reports errors with HTTP 200. Never cache those as search results.
+            if wiki and "error" in value:
+                if isinstance(value["error"], dict) and value["error"].get("code") in ("ratelimited", "maxlag"):
+                    _wiki_retry_after[service] = time.monotonic() + 60
+                raise HTTPException(503, "Wikimedia konnte die Anfrage nicht beantworten.")
         except HTTPError as exc:
             # OSRM reports unroutable road segments with HTTP 400.
             if service == "OSRM" and exc.code == 400:
@@ -84,6 +96,9 @@ def request_json(service, url, form=None, *, cache=False):
                     pass
             if service == "OVERPASS" and (exc.code == 429 or exc.code >= 500):
                 _overpass_retry_after[url] = time.monotonic() + 45
+            if wiki and exc.code in (429, 503):
+                seconds = (exc.headers or {}).get("Retry-After", "")
+                _wiki_retry_after[service] = time.monotonic() + (int(seconds) if re.fullmatch(r"[0-9]{1,6}", seconds) else 60)
             raise HTTPException(503, "Der Kartendienst ist momentan nicht verfügbar. Bitte später erneut versuchen.") from exc
         except (OSError, URLError, ValueError) as exc:
             if service == "OVERPASS":

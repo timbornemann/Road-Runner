@@ -14,7 +14,8 @@ import {
 } from 'lucide-react'
 import type { Place } from './shared'
 import { usePlaceIcons } from './PlaceSymbols'
-import { PlacesLayer, geoKey, type Focus, type GeoResult, type Viewport } from './PlacesMap'
+import { PlacesLayer, type Focus } from './PlacesMap'
+import { geoKey, queryPoints, searchParams, type GeoResult, type Viewport } from './geoSearch'
 import './places.css'
 import './location-picker.css'
 
@@ -118,26 +119,15 @@ export default function LocationPicker({
     setBusy(true)
     const controller = new AbortController()
     request.current = controller
-    const params = new URLSearchParams({ q: text })
-    if (viewport.current) {
-      params.set('lat', String(viewport.current.lat))
-      params.set('lon', String(viewport.current.lon))
-    }
     try {
-      const response = await fetch('/api/geo/search?' + params, { signal: controller.signal })
-      const data = await response.json()
+      const { items } = await queryPoints('search', searchParams(text, viewport.current), controller.signal)
       if (controller.signal.aborted) return
-      if (!response.ok) {
-        setMessage(typeof data.detail === 'string' ? data.detail : 'Die Ortssuche ist gerade nicht erreichbar.')
-        return
-      }
-      const items = Array.from(new Map((data.items as GeoResult[]).map((item) => [geoKey(item), item])).values())
       setResults(items)
       if (items.length) setFocus({ coords: [items[0].lat, items[0].lon] })
       if (!items.length) setMessage('Kein Treffer. Ergänze einen Ortsnamen oder wähle den Punkt auf der Karte.')
-    } catch {
+    } catch (error) {
       if (!controller.signal.aborted)
-        setMessage('Die Ortssuche ist offline. Du kannst Koordinaten direkt eingeben.')
+        setMessage(error instanceof TypeError ? 'Die Ortssuche ist offline. Du kannst Koordinaten direkt eingeben.' : (error as Error).message)
     } finally {
       if (!controller.signal.aborted) setBusy(false)
     }

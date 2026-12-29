@@ -1,31 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { ChevronRight, Layers3, MapPin } from 'lucide-react'
+import { ChevronRight, MapPin } from 'lucide-react'
+import MapBackground from './MapBackground'
 import type { Place } from './shared'
 import { categoryIcon, iconBody, type PlaceIcons, type SymbolType } from './PlaceSymbols'
 import MapPointPopup from './MapPointPopup'
 import { useEditorMap } from './MapEditor'
+import { geoKey, type GeoResult, type Viewport } from './geoSearch'
 
-export interface GeoResult {
-  title: string
-  address: string
-  lat: number
-  lon: number
-  category: string
-  osm_type: 'node' | 'way' | 'relation' | null
-  osm_id: number | null
-}
-export interface Viewport {
-  north: number
-  south: number
-  east: number
-  west: number
-  lat: number
-  lon: number
-}
-export const geoKey = (r: GeoResult) =>
-  r.osm_type && r.osm_id ? r.osm_type + '/' + r.osm_id : r.title + '/' + r.lat + '/' + r.lon
 export type Focus = { coords: [number, number] } | { overview: true }
 interface Props {
   places: Place[]
@@ -132,7 +115,6 @@ export default function PlacesMap(props: Props) {
   const host = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<L.Map | null>(null)
   const editing = useEditorMap(map)
-  const [tilesMissing, setTilesMissing] = useState(false)
   useEffect(() => {
     if (!host.current) return
     const map = L.map(host.current, { zoomControl: false, minZoom: 2, worldCopyJump: true })
@@ -141,14 +123,7 @@ export default function PlacesMap(props: Props) {
     L.control
       .zoom({ position: 'topright', zoomInTitle: 'Vergrößern', zoomOutTitle: 'Verkleinern' })
       .addTo(map)
-    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution:
-        '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap-Mitwirkende</a>',
-    }).addTo(map)
     map.attributionControl.setPrefix(false)
-    tiles.on('load tileerror', () => setTilesMissing(!host.current?.querySelector('.leaflet-tile-loaded')))
-    tiles.on('tileload', () => setTilesMissing(false))
     const observer = new ResizeObserver(() => map.invalidateSize())
     observer.observe(host.current)
     return () => {
@@ -159,12 +134,8 @@ export default function PlacesMap(props: Props) {
   return (
     <div className={'pl-map' + (props.placing || editing ? ' placing' : '')}>
       <div className="pl-map-surface" ref={host} aria-label="Ortekarte mit gespeicherten Orten und Suchtreffern" />
+      {map && <MapBackground map={map} />}
       {map && !editing && <PlacesLayer map={map} {...props} />}
-      {tilesMissing && (
-        <span className="pl-tile-status" role="status">
-          <Layers3 size={14} /> Kartenhintergrund nicht erreichbar
-        </span>
-      )}
     </div>
   )
 }

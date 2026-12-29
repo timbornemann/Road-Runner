@@ -101,11 +101,6 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-:is(.rr-map,.pl-map):has(.editor-map-hint) :is(.rr-map-warning,.pl-tile-status) {
-  bottom: auto;
-  top: 72px;
-  pointer-events: none;
-}
 :where(.rr-route-layout,.pl-atlas):has(.location-picker) .pl-pin.external {
   background: #b3531c;
   color: #fff;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, Compass, MapPin, Search } from 'lucide-react'
-import { geoKey, type GeoResult, type Viewport } from './PlacesMap'
+import { geoKey, queryPoints, searchParams, type GeoResult, type Viewport } from './geoSearch'
 
 const categories = ['Alle', 'Aussichtspunkt', 'Sehenswürdigkeit', 'Park', 'Berg', 'Campingplatz']
 interface Props {
@@ -29,14 +29,9 @@ export default function PlacesDiscovery({
   useEffect(() => () => controller.current?.abort(), [])
   async function lookup(mode: 'name' | 'nearby', event?: FormEvent) {
     event?.preventDefault()
-    const params = new URLSearchParams()
+    const params = mode === 'name' ? searchParams(query, viewport) : new URLSearchParams()
     if (mode === 'name') {
-      if (!query.trim()) return
-      params.set('q', query.trim())
-      if (viewport) {
-        params.set('lat', String(viewport.lat))
-        params.set('lon', String(viewport.lon))
-      }
+      if (query.trim().length < 2) return
     } else {
       if (!viewport) return
       const { north, south, east, west } = viewport
@@ -60,20 +55,9 @@ export default function PlacesDiscovery({
     setStatus('Suche läuft …')
     setResults([])
     try {
-      const response = await fetch('/api/geo/' + (mode === 'name' ? 'search' : 'nearby') + '?' + params, {
-        signal: request.signal,
-      })
-      const payload = await response.json()
-      if (!response.ok)
-        throw new Error(
-          typeof payload.detail === 'string'
-            ? payload.detail
-            : 'Der Kartendienst ist gerade nicht erreichbar.',
-        )
-      if (controller.current !== request) return
-      const items = Array.from(
-        new Map((payload.items as GeoResult[]).map((item) => [geoKey(item), item])).values(),
-      )
+      const payload = await queryPoints(mode === 'name' ? 'search' : 'nearby', params, request.signal)
+      if (request.signal.aborted) return
+      const { items } = payload
       setResults(items)
       setProvider(
         mode === 'name' ? 'Photon' : payload.source === 'photon' ? 'Photon (Umgebungssuche)' : 'Overpass',
@@ -98,13 +82,14 @@ export default function PlacesDiscovery({
           <Search size={16} />
           <input
             type="search"
+            maxLength={200}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Ortsname oder Adresse"
             aria-label="Online nach Ortsname oder Adresse suchen"
           />
         </label>
-        <button className="btn btn-primary" aria-label="Online suchen" disabled={!query.trim() || busy}>
+        <button className="btn btn-primary" aria-label="Online suchen" disabled={query.trim().length < 2 || busy}>
           <Search size={16} />
         </button>
       </form>

@@ -5,7 +5,7 @@ import { TagEditor, tripTags } from './Tags'
 import { categoryIcon, placeCategories, SymbolPicker, type SymbolType } from './PlaceSymbols'
 import { EditorPanel } from './MapEditor'
 import LocationPicker, { readCoordinates } from './LocationPicker'
-import type { GeoResult } from './PlacesMap'
+import type { GeoResult } from './geoSearch'
 import './places.css'
 
 interface Props {

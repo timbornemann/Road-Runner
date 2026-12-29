@@ -10,6 +10,8 @@ services:
       RR_PHOTON_URL: ${RR_PHOTON_URL:-https://photon.komoot.io}
       RR_OVERPASS_URL: ${RR_OVERPASS_URL:-https://overpass.private.coffee/api/interpreter}
       RR_OSRM_URL: ${RR_OSRM_URL:-https://routing.openstreetmap.de/routed-car}
+      RR_WIKIPEDIA_URL: ${RR_WIKIPEDIA_URL:-https://de.wikipedia.org/w/api.php}
+      RR_COMMONS_URL: ${RR_COMMONS_URL:-https://commons.wikimedia.org/w/api.php}
     labels:
       com.centurylinklabs.watchtower.enable: "true"
     ports:

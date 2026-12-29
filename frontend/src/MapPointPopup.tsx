@@ -32,7 +32,7 @@ export default function MapPointPopup({ map, coords: [lat, lon], onClose, label,
           const side = window.matchMedia('(orientation: landscape)').matches
           map.panInside([lat, lon], {
             animate: false,
-            paddingTopLeft: L.point(22, Math.min(68, bounds.height / 4)),
+            paddingTopLeft: L.point(22, Math.min(77, bounds.height / 2)),
             paddingBottomRight: side
               ? L.point(bounds.right - card.left + 20, 32)
               : L.point(22, bounds.bottom - card.top + 20),
@@ -55,7 +55,7 @@ export default function MapPointPopup({ map, coords: [lat, lon], onClose, label,
     }).setLatLng([lat, lon]).setContent(mount)
     function size() {
       const { x, y } = map.getSize()
-      const topPadding = x < 450 ? 80 : 58
+      const topPadding = x < 376 ? 106 : 58
       popup.options.autoPanPaddingTopLeft = L.point(12, topPadding)
       mount.style.width = Math.min(340, Math.max(100, x - 36)) + 'px'
       mount.style.setProperty('--pl-popup-height', Math.min(445, Math.max(72, y - topPadding - 74)) + 'px')

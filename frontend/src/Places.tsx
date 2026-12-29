@@ -23,11 +23,13 @@ import { useQuickActions, type QuickAction } from './QuickActions'
 import { api, Modal, navUrl, type Place, type TripData } from './shared'
 import ListSearch, { matchesSearch } from './modules/ListSearch'
 import PlaceMapDetails from './PlaceMapDetails'
+import MapSearch from './MapSearch'
 import MapPaneSwitcher from './MapPaneSwitcher'
 import { useCompactLayout } from './viewport'
 import useMapFullscreen from './useMapFullscreen'
 import PlaceEditor from './PlaceEditor'
-import PlacesMap, { geoKey, type Focus, type GeoResult, type Viewport } from './PlacesMap'
+import PlacesMap, { type Focus } from './PlacesMap'
+import { geoKey, type GeoResult, type Viewport } from './geoSearch'
 import PlacesDiscovery from './PlacesDiscovery'
 import { categoryIcon, PlaceGlyph, usePlaceIcons } from './PlaceSymbols'
 import VisitEditor from './VisitEditor'
@@ -151,10 +153,11 @@ export default function Places({ data, reload, notify, initialPlaceId, linkSourc
     setPlanned('')
     setTag('')
   }
-  const mapResults = useMemo(
-    () => (source === 'discover' ? results.filter((r) => !osmPlaces.has(geoKey(r))) : []),
-    [source, results, osmPlaces],
-  )
+  const mapResults = useMemo(() => {
+    const pins = source === 'discover' ? results.filter(r => !osmPlaces.has(geoKey(r))) : []
+    if (candidate && !pins.some(r => geoKey(r) === geoKey(candidate))) pins.push(candidate)
+    return pins
+  }, [source, results, osmPlaces, candidate])
   const visiblePlaces = useMemo(() => {
     if (source === 'discover') return data.places
     if (selectedPlace && !filtered.some((p) => p.id === selectedPlace.id)) return [...filtered, selectedPlace]
@@ -571,6 +574,12 @@ export default function Places({ data, reload, notify, initialPlaceId, linkSourc
               </section>
             )}
             <div className="pl-map-tools">
+              <MapSearch places={data.places} onOpen={() => { dismiss(); setPlacing(null) }}
+                onShow={item => {
+                  const saved = data.places.find(p => p.id === item.placeId)
+                  if (saved) showPlace(saved)
+                  else showResult(item)
+                }} />
               <button
                 className="pl-map-command"
                 title="Alle sichtbaren Orte anzeigen"

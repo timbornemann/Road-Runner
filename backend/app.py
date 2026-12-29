@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import geo_services, integrations, journal, journal_media, models, notebook, place_images, places, stages, store
-from . import trip_import
+from . import place_info, trip_import
 from .import_schema import EXPORT_SCHEMA_VERSION
 from .mcp_server import MCPRoute, mcp_lifespan
 
@@ -81,6 +81,7 @@ app.include_router(stages.router)
 app.include_router(journal.router)
 app.include_router(notebook.router)
 app.include_router(geo_services.router)
+app.include_router(place_info.router)
 app.include_router(place_images.router)
 app.include_router(places.router)
 app.include_router(integrations.router)

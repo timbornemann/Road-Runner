@@ -147,27 +147,20 @@ a.pl-coords {
 .pl-map-command[aria-pressed='true'] {
   background: #e8f0e4;
 }
-.pl-pick-notice,
-.pl-tile-status {
+.pl-pick-notice {
   position: absolute;
   left: 12px;
-  bottom: 28px;
+  top: 55px;
   padding: 6px 9px;
   border-radius: 6px;
-  background: #fffffff2;
+  background: var(--forest);
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  color: var(--ink);
+  color: white;
   font-size: 0.78rem;
   box-shadow: 0 1px 6px #17372a20;
   max-width: calc(100% - 24px);
-}
-.pl-pick-notice {
-  bottom: auto;
-  top: 55px;
-  background: var(--forest);
-  color: white;
 }
 .pl-pick-notice button {
   border: 0;
